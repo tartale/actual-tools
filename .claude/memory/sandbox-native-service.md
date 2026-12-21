@@ -39,30 +39,43 @@ both and report; after merging a change to `main`, redeploy both the same way
 [[sre-deployment-responsibility]] used to describe (build isn't needed -- no build step exists;
 just `service restart` both modes, or let the next session start's hook catch it).
 
-**The sandbox's docker host IS the NAS (`tartalenas.local`/`10.0.1.3`) -- hairpin-NAT gotcha
-(found/fixed 2026-10-21)**: this sandbox container and the NAS's own `actual-http-api` server
-(linked mode's REST dependency, `data/session.json`'s `baseUrl`) run on the *same physical
-machine*. A bridged container can't loop back out to the host's own LAN-facing IP to reach a
-sibling service on that same host (classic docker hairpin-NAT limitation) -- so raw TCP from
-inside this sandbox to `tartalenas.local`/`10.0.1.3:5007` times out on every port, even though the
-host is right there and the NAS is healthy. Symptom in the app: linked mode's connected
-REST calls fail with `UND_ERR_CONNECT_TIMEOUT` even though "other tools" (anything hitting the NAS
-from outside this sandbox) work fine.
+**Hairpin-NAT workaround SUPERSEDED 2026-12-21**: when this sandbox ran on docker's default
+bridge network (`172.17.0.0/16`), its docker host was the NAS itself, and a bridged container
+can't loop back out to the host's own LAN-facing IP to reach a sibling service on that same host
+-- so `tartalenas.local`/`10.0.1.3:5007` timed out on every port, fixed at the time with
+`--add-host tartalenas.local:172.17.0.1` (the bridge gateway). That whole workaround is now
+irrelevant -- see below for the current network shape, which doesn't have this problem at all.
+Kept only for historical reasoning in case a default-bridge sandbox is ever used again.
 
-**Fix**: the sandbox's docker run config needs `--add-host tartalenas.local:<gateway-ip>` (the
-docker bridge gateway, confirmed stable at `172.17.0.1` -- check `cat /proc/net/route`'s Gateway
-column, or `cat /etc/hosts` for the entry, if it's ever rebuilt differently). Two things that look
-like fixes but aren't:
-- `--add-host tartalenas.local:host-gateway` -- the magic keyword didn't survive Synology
-  Container Manager's own `/etc/hosts` regeneration on this NAS (DSM rewrites the file post-start
-  with its own template, visible by its header comment "Any manual change will be lost..." --
-  clobbers plain `ExtraHosts` silently even though `docker inspect` shows it set correctly).
-- `--add-host tartalenas.local:10.0.1.3` -- the real LAN IP, same as plain DNS resolution already
-  gave for free; still hits the hairpin-NAT dead end. Must be the **gateway** IP, not the host's
-  own LAN-facing IP, even though they're the same physical machine.
+**Current network: macvlan/ipvlan via UniFi DHCP (as of 2026-12-21)**: the sandbox now runs on a
+custom docker network ("Claude") that gets a real, directly-routable LAN IP from the UniFi
+gateway's DHCP (observed stable at `10.0.6.18` across restarts -- likely a MAC-based reservation),
+not docker's default bridge. This has no hairpin-NAT limitation -- `tartalenas.local` resolves via
+plain DNS straight to `10.0.1.3` and connects fine, no `/etc/hosts` override needed or present.
 
-**How to check after any sandbox restart** (this is a recurring risk, not a one-time fix -- a
-re-provision could silently drop the flag or revert to `host-gateway`/the LAN IP): `cat /etc/hosts`
-should show `172.17.0.1 tartalenas.local`; then confirm end-to-end with
-`curl -s --max-time 15 http://localhost:4276/api/retirement/check` (should return real account
-data, not hang).
+This did introduce two new things to get right, both hit and fixed the same day:
+- **The NAS's reverse proxy (`runway.tartalenas.local` → DSM) must point its upstream at this
+  container's real IP (`10.0.6.18:4276`/`:4277`), not `localhost:4276`.** `localhost` only ever
+  worked because the old bridge-mode container was reachable via the NAS's own loopback through
+  docker's port-publishing NAT; macvlan has no such host-side port mapping at all, so `localhost`
+  on the NAS now hits nothing. Symptom was `502` (immediate refusal, nothing listening).
+- **UniFi firewall needs an explicit rule for the NAS to initiate connections *into* this network**
+  (`10.0.1.3`/`10.0.1.4` → `10.0.6.0/24`, matching the "Claude" network object as destination) --
+  the mirror image of the already-existing rule for this container's own outbound calls to the NAS
+  (`10.0.6.0/24` → `10.0.1.3:5007`, "Claude Sandbox Actual Tools Allow Actual Budget..."). Without
+  it, the reverse-proxy's connection to the new upstream just hangs (`504`, not `502` -- dropped
+  packet vs. immediate refusal is the tell). This rule alone wasn't enough, though --
+- **The "Claude" network's own "Isolate Network" toggle silently overrides any firewall allow
+  rule.** This is a separate, lower-layer setting (Network config, not Firewall Rules) that blocks
+  inter-VLAN traffic regardless of what the classic advanced rules say. Had to be switched off for
+  the NAS→container direction (added above) to actually take effect. If 502s/504s ever come back
+  after a sandbox or UniFi config change, check this toggle before re-deriving any of the above.
+
+**How to check after any sandbox restart**: `cat /etc/hosts` should show no `tartalenas.local`
+override (plain DNS resolution is correct now); confirm end-to-end with
+`curl -s --max-time 20 http://localhost:4276/api/retirement/check` (should return real account
+data -- give it the full 20s, the first request after a restart is noticeably slower than
+subsequent ones); and separately, from a browser on the LAN, confirm
+`https://runway.tartalenas.local` itself (not just `localhost` from inside the sandbox) --
+that path depends on the reverse-proxy target and the UniFi firewall/isolation settings above,
+none of which a from-the-sandbox check can see.
