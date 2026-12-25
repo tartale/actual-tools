@@ -232,6 +232,45 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     expect(errors).toEqual([])
   }, 60000)
 
+  it("doesn't get stuck on an error banner if the detached check response beats STATE's own load", async () => {
+    server = await startAppServer({
+      sessionPath: join(dir, "session.json"),
+      dataSourceSessionPath: join(dir, "data-source.json"),
+      configPath: join(dir, "config.json"),
+      irsLimitsPath: join(dir, "irs-limits.json"),
+      federalTaxBracketsPath: join(dir, "federal-tax-brackets.json"),
+      irsLifeExpectancyPath: join(dir, "irs-life-expectancy.json"),
+      federalPovertyGuidelinesPath: join(dir, "federal-poverty-guidelines.json"),
+      uiDir: UI_DIR,
+      mode: "detached",
+    })
+    const opened = await (browser as Browser).newPage({ viewport: { width: 1400, height: 1000 } })
+    page = opened
+    const errors: string[] = []
+    opened.on("pageerror", (error) => errors.push(error.message))
+    await opened.addInitScript(() => {
+      localStorage.setItem(
+        "runway.detachedMode.draft.v1",
+        JSON.stringify({ dashboard: { birthDate: "1986-01-01", retirementAges: [65], fileModeAnnualExpense: 50000_00, medicareAge: 65 } }),
+      )
+    })
+    // Both requests go out in parallel at boot, so either can land first. Holding STATE's until the
+    // check's has landed forces the losing order instead of depending on timing.
+    const checkLanded = opened.waitForResponse("**/api/retirement/detached/check")
+    await opened.route("**/api/retirement/detached/state", async (route) => {
+      await (await checkLanded).finished()
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      await route.continue()
+    })
+    await opened.goto(server.url)
+    await opened.waitForSelector("#page-retirement.active", { timeout: 10000 })
+    await expect.poll(async () => (await opened.locator("#checkResult").textContent()) ?? "", { timeout: 20000 }).toContain("Monte Carlo")
+    // Drawn from STATE, not from the check response -- proves the chart waited for it.
+    expect(await opened.locator("#checkResult").textContent()).toContain("Medicare")
+    expect(await opened.locator("#topError").isHidden()).toBe(true)
+    expect(errors).toEqual([])
+  }, 60000)
+
   it("still shows a clear inline error (not a blank/broken result) if birth date is cleared", async () => {
     const { page: ui, errors } = await openDetachedPage()
     await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 }) // the example's own boot-time result
