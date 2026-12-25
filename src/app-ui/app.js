@@ -302,6 +302,10 @@ function render() {
   if (retirementChecked && !firstCheckDone) {
     renderLoadingSkeleton()
   }
+  if (checkResultAwaitingState) {
+    checkResultAwaitingState = false
+    renderCheckResult(lastCheckResult)
+  }
 }
 
 function renderSummary() {
@@ -3053,10 +3057,18 @@ function revealTopSectionIfReady() {
 // than CSS-blurred, so it needs an actual re-render to pick up the new privacy state.
 let lastCheckResult = null
 
+// True while lastCheckResult landed before STATE did -- the charts need both, so render() draws it
+// once STATE arrives and the loading placeholder stays up until then.
+let checkResultAwaitingState = false
+
 // Every mode (Actual, file, detached) renders into this same #checkResult on the one shared
 // Retirement page -- the response shape (and everything downstream -- renderBridgeChart/Table,
 // renderMonteCarloChart, renderFinding) is identical regardless of which mode produced it.
 function renderCheckResult(result) {
+  if (!STATE) {
+    checkResultAwaitingState = true
+    return
+  }
   const container = document.getElementById("checkResult")
   container.innerHTML = ""
   if (result.bridgeFindings.length === 0 && result.monteCarloFindings.length === 0) {
@@ -3099,6 +3111,7 @@ function renderCheckResult(result) {
 async function runCheck() {
   const requestId = ++checkRequestId
   const container = document.getElementById("checkResult")
+  checkResultAwaitingState = false
   renderLoadingSkeleton()
   try {
     const result = ACTIVE_DATA_SOURCE_MODE === "detached"
