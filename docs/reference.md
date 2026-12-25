@@ -182,6 +182,7 @@ something a page helps with.
 ./actual service start [--dev] [--mode linked|detached] [-p N]
 ./actual service status [--mode linked|detached] [-p N]
 ./actual service stop [--mode linked|detached] [-p N]
+./actual service deploy
 ./actual build image [-t TAG] [--platform P]
 ```
 
@@ -192,6 +193,12 @@ isn't installed or its daemon isn't reachable — as a plain background `node`
 process, tracked by a pidfile and logfile under `.tmp/run/<mode>/`. Either
 way the published port and `--mode` semantics are identical; `service logs`
 and `service restart` work the same regardless of which path started it.
+The background process runs from a release: an export of `origin/main` under
+`.tmp/run/release`, shared by both modes and created on first start. Editing
+files or switching branches doesn't affect it, and `restart` reuses it;
+`service deploy` is what fetches the latest `origin/main`, replaces the
+release and restarts both modes. `status` shows which commit it is on. With
+docker, `./actual build image` and `service restart` do that job instead.
 `--dev` instead runs the sources directly in the foreground, restarting on
 every edit — that's the working loop, and neither the container nor the
 background process is involved in it. `status` answers by making a real
