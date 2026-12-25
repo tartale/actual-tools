@@ -17,6 +17,10 @@ DETACHED_SERVICE_PORT=4277
 LINKED_DEV_PORT=4278
 DETACHED_DEV_PORT=4279
 
+# What the background service runs from: an export of origin/main, not the working tree, so editing
+# files or switching branches here never changes what is being served. Both modes share it.
+RELEASE_DIR="${THIS_SCRIPT_DIR}/.tmp/run/release"
+
 # Function to print the right default port for a mode+dev combination -- the one place this
 # 4-way mapping is computed, so serviceStart/serviceStatus/serviceStop can't drift from each other.
 function defaultPort() {
@@ -63,6 +67,23 @@ function pidFileForMode() {
 
 function logFileForMode() {
   echo "$(runDirForMode "$1")/service.log"
+}
+
+# Function to export the origin/main this clone last fetched into the given directory. The file list
+# is the Dockerfile's own COPY list; tests are left out so vitest never discovers a second copy of
+# them under .tmp.
+function assembleRelease() {
+  local targetDir="$1"
+  if ! git rev-parse --verify --quiet origin/main > /dev/null; then
+    echo "No origin/main to run from; 'git fetch origin main' first." >&2
+    return 1
+  fi
+  rm -rf "${targetDir}"
+  mkdir -p "${targetDir}"
+  git archive origin/main -- package.json irs-limits.json federal-tax-brackets.json \
+    irs-life-expectancy.json federal-poverty-guidelines.json src \
+    ':(exclude,glob)src/**/*.test.ts' ':(exclude)src/browser-tests' | tar -x -C "${targetDir}"
+  git rev-parse --short origin/main > "${targetDir}/COMMIT"
 }
 
 # Function to display usage and exit. Takes the exit code: 0 for an explicit --help, 1 for an error.
@@ -128,7 +149,8 @@ function serviceUsage() {
   cliSection "Subcommands" \
     "start" "Start the app in the background (a plain node process, pidfile under .tmp/run)." \
     "stop" "Stop the app, background or --dev process alike." \
-    "restart" "Stop then start -- picks up a code change without a separate build step." \
+    "restart" "Stop then start, on the same release." \
+    "deploy" "Update the background service to the latest origin/main and restart both modes." \
     "status" "Report whether the app is up, and where to reach it." \
     "logs" "Tail this mode's service log (follows, like tail -f; Ctrl-C to stop watching)."
   echo >&2
@@ -366,6 +388,7 @@ function commandService() {
     status) serviceStatus "$@" ;;
     stop) serviceStop "$@" ;;
     restart) serviceRestart "$@" ;;
+    deploy) serviceDeploy "$@" ;;
     logs) serviceLogs "$@" ;;
     *)
       echo "Unknown service subcommand: ${subcommand}" >&2
@@ -405,9 +428,8 @@ function commandVendor() {
 # --dev is the working loop either way, not a lesser mode of the same thing: it runs in the
 # foreground under node's own --watch, so editing app-server.ts/fire-*.ts/etc. restarts the server,
 # and the page's own hot-reload (a per-process build id the browser polls -- see
-# app-server.ts/app.js) reloads any tab left open on it. Neither the container nor the background
-# native start below has --watch -- picking up a code change needs an explicit `service restart`,
-# same as any other production process.
+# app-server.ts/app.js) reloads any tab left open on it. The background start below runs from
+# RELEASE_DIR instead, so only `service deploy` changes what it serves.
 function serviceStart() {
   local dev=false
   local mode="linked"
@@ -488,6 +510,9 @@ function serviceStart() {
     local runDir
     runDir="$(runDirForMode "${mode}")"
     mkdir -p "${runDir}"
+    if [[ ! -f "${RELEASE_DIR}/COMMIT" ]]; then
+      assembleRelease "${RELEASE_DIR}"
+    fi
 
     local args=(./src/app.ts --no-open --port "${port}")
     if [[ "${mode}" == "linked" ]]; then
@@ -495,15 +520,17 @@ function serviceStart() {
       # path for the REMOTE docker daemon's bind mount (the NAS sees this repo at a different path
       # than the sandbox does, see compose.yaml's own doc comment), a problem that doesn't exist
       # running natively in-process: this IS the filesystem the app will actually read/write on.
-      # config.json is rewritten on every edit in the app, session.json on login/logout. Detached
+      # config.json is rewritten on every edit in the app, session.json on login/logout, and
+      # data-source.json on a file import -- never inside the release, which a deploy replaces. Detached
       # mode gets neither: it never reads or writes any data source, by design (see app-server.ts's
       # own doc comment on POST /api/retirement/detached/check).
       local dataDir="${THIS_SCRIPT_DIR}/data"
       mkdir -p "${dataDir}"
-      args+=(--config "${dataDir}/config.json" --session "${dataDir}/session.json")
+      args+=(--config "${dataDir}/config.json" --session "${dataDir}/session.json" --data-source-session "${dataDir}/data-source.json")
     fi
 
-    AB_MODE="${mode}" nohup node "${args[@]}" > "${runDir}/service.log" 2>&1 &
+    # exec, so the pid recorded below is node's own and not a wrapping subshell's.
+    (cd "${RELEASE_DIR}" && AB_MODE="${mode}" exec nohup node "${args[@]}") > "${runDir}/service.log" 2>&1 &
     disown
     echo "$!" > "$(pidFileForMode "${mode}")"
 
@@ -567,6 +594,7 @@ function serviceStatus() {
       pidFile="$(pidFileForMode "${mode}")"
       if [[ -f "${pidFile}" ]]; then
         echo "          pid $(cat "${pidFile}"), log: $(logFileForMode "${mode}")"
+        echo "          release: $(cat "${RELEASE_DIR}/COMMIT" 2> /dev/null || echo none)"
       fi
     fi
   fi
@@ -669,13 +697,42 @@ function serviceStop() {
   fi
 }
 
-# Function to restart the app -- stop then start, same mode/port/--dev. The one way to pick up a
-# code change without a separate build step (there is no build step at all -- see Dockerfile's own
-# doc comment: Node strips TypeScript types directly, so the sources ARE the artifact).
+# Function to restart the app -- stop then start, same mode/port/--dev.
 function serviceRestart() {
   serviceStop "$@"
   echo
   serviceStart "$@"
+}
+
+# Function to update the background service to the latest origin/main. Exports the new release before
+# stopping anything, so a failed fetch leaves the running one alone, and always restarts both modes:
+# they share the release, and the page's own files are read from it on every request.
+function serviceDeploy() {
+  case "${1:-}" in
+    "") ;;
+    -h | --help) serviceUsage 0 ;;
+    *) echo "Unknown option: $1" >&2; serviceUsage ;;
+  esac
+  if dockerAvailable; then
+    echo "The service runs as a container here; use './actual build image' then 'service restart'." >&2
+    exit 1
+  fi
+
+  git fetch --quiet origin main
+  assembleRelease "${RELEASE_DIR}.new"
+  echo "Deploying $(cat "${RELEASE_DIR}.new/COMMIT")..." >&2
+
+  serviceStop --mode linked
+  serviceStop --mode detached
+  rm -rf "${RELEASE_DIR}"
+  mv "${RELEASE_DIR}.new" "${RELEASE_DIR}"
+  serviceStart --mode linked
+  serviceStart --mode detached
+
+  if ! httpOk "${LINKED_SERVICE_PORT}" || ! httpOk "${DETACHED_SERVICE_PORT}"; then
+    echo "Deployed, but not every mode is answering; see './actual service logs'." >&2
+    exit 1
+  fi
 }
 
 # Function to tail this mode's service log. --dev has no log file of its own (it runs in the
