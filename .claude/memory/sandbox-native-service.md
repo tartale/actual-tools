@@ -34,10 +34,14 @@ then `./actual service start --mode detached` idempotently every session start, 
 sandbox's Claude process is effectively the container's own init/boot sequence and nothing else
 supervises these processes across a container restart.
 
+**Releases**: production runs from `.tmp/run/release`, an export of `origin/main`, never from the
+working tree. The UI files are read from disk on every request, so before this existed, saving an
+edit or switching branches in `/workspace` changed production immediately.
+
 **How to apply**: after any sandbox restart, run `./actual service status [--mode detached]` for
-both and report; after merging a change to `main`, redeploy both the same way
-[[sre-deployment-responsibility]] used to describe (build isn't needed -- no build step exists;
-just `service restart` both modes, or let the next session start's hook catch it).
+both and report; after merging a change to `main`, run `./actual service deploy` (updates and
+restarts both modes). `service restart` and the SessionStart hook reuse the existing release, so
+neither picks up a merge.
 
 **Hairpin-NAT workaround SUPERSEDED 2026-12-21**: when this sandbox ran on docker's default
 bridge network (`172.17.0.0/16`), its docker host was the NAS itself, and a bridged container
