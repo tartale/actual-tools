@@ -3,13 +3,13 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { fileURLToPath } from "node:url"
 import { join } from "node:path"
-import { chromium } from "playwright"
 import type { Browser, Page } from "playwright"
 
 import { startAppServer } from "../app-server.ts"
 import type { RunningServer } from "../app-server.ts"
 import type { ActualConfig } from "../actual-helpers.ts"
 import { writeActualSession } from "../actual-session.ts"
+import { launchBrowser } from "./launch-browser.ts"
 
 // Browser-driven tests for the "Early-access suggestions" modal (issue #28 -- Rule of 55/SEPP
 // options that would help the plan's outcome). GET /api/retirement/suggestions itself is well
@@ -24,10 +24,7 @@ const actualConfig: ActualConfig = { baseUrl: "https://actual.test/v1", budgetId
 const realFetch = globalThis.fetch
 const UI_DIR = fileURLToPath(new URL("../app-ui", import.meta.url))
 
-const browser: Browser | null = await chromium.launch().catch(() => null)
-if (!browser) {
-  console.warn("Playwright browsers unavailable; skipping the browser-driven suggestions tests.")
-}
+const browser = await launchBrowser()
 
 afterAll(async () => {
   await browser?.close()
