@@ -3,11 +3,12 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { fileURLToPath } from "node:url"
 import { join } from "node:path"
-import { chromium, devices } from "playwright"
+import { devices } from "playwright"
 import type { Browser, BrowserContextOptions, Page } from "playwright"
 
 import { startAppServer } from "../app-server.ts"
 import type { RunningServer } from "../app-server.ts"
+import { launchBrowser } from "./launch-browser.ts"
 
 // Browser-driven tests for detached mode (issue #38) -- a whole server run with AB_MODE=detached,
 // not a runtime login choice (see app-server.ts's own MODE gate, which is what makes this
@@ -33,10 +34,7 @@ import type { RunningServer } from "../app-server.ts"
 
 const UI_DIR = fileURLToPath(new URL("../app-ui", import.meta.url))
 
-const browser: Browser | null = await chromium.launch().catch(() => null)
-if (!browser) {
-  console.warn("Playwright browsers unavailable; skipping the browser-driven detached-mode tests.")
-}
+const browser = await launchBrowser()
 
 afterAll(async () => {
   await browser?.close()
