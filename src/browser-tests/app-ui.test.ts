@@ -3,13 +3,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { fileURLToPath } from "node:url"
 import { join } from "node:path"
-import { chromium } from "playwright"
 import type { Browser, Page } from "playwright"
 
 import { startAppServer } from "../app-server.ts"
 import type { RunningServer } from "../app-server.ts"
 import type { ActualConfig } from "../actual-helpers.ts"
 import { writeActualSession } from "../actual-session.ts"
+import { launchBrowser } from "./launch-browser.ts"
 
 // Browser-driven tests for the Budget section's picker -- the behaviour route tests can't reach:
 // whether the header menu actually opens, whether hidden categories really appear when toggled,
@@ -28,10 +28,7 @@ const UI_DIR = fileURLToPath(new URL("../app-ui", import.meta.url))
 // Launched once for the whole file. A machine without the browsers installed skips these rather
 // than failing the suite -- the same courtesy `./actual lint` extends to a missing shellcheck.
 // `./actual test` points Playwright at the sandbox image's own browsers; see ensurePlaywrightBrowsers.
-const browser: Browser | null = await chromium.launch().catch(() => null)
-if (!browser) {
-  console.warn("Playwright browsers unavailable; skipping the browser-driven UI tests.")
-}
+const browser = await launchBrowser()
 
 afterAll(async () => {
   await browser?.close()
