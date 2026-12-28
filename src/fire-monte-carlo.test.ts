@@ -41,6 +41,7 @@ function account(overrides: Partial<ClassifiedAccount> & Pick<ClassifiedAccount,
     mortgagePaymentInExpenses: true,
     rothBasis: null,
     costBasis: null,
+    costBasisRate: null,
     customWithdrawalTaxRate: null,
     withdrawalOrder: null,
     source: "heuristic",
@@ -175,6 +176,7 @@ describe("cost basis", () => {
       return bridge.timeline.at(-1)?.accessibleBalance ?? 0
     }
     expect(run([a1])).toBeCloseTo(1_000_000_00 - (10 * 50_000_00) / (1 - 0.15 * 0.4), -2)
+    expect(run([{ ...a1, costBasis: null, costBasisRate: 0.6 }])).toBeCloseTo(run([a1]), -2)
     expect(run([{ ...a1, costBasis: null }])).toBeCloseTo(1_000_000_00 - (10 * 50_000_00) / (1 - 0.15), -2)
   })
 })

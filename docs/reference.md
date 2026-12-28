@@ -725,7 +725,9 @@ doesn't even cover the interest accruing each month (the balance would
 grow, not shrink).
 
 **Cost basis** (brokerage and savings, optional): what's been paid into the
-account. With it set, the withdrawal tax rate applies only to the gain in
+account, in dollars or as a percentage of its live balance. Dollars suit
+investments, since growth doesn't change what was paid in; a percentage
+suits savings, where 100% stays right whatever the balance is. With it set, the withdrawal tax rate applies only to the gain in
 each withdrawal, and that gain counts toward the MAGI and ACA estimates —
 including the room left under an ACA income ceiling. Each withdrawal uses up
 a proportional share of the basis, and contributions add to it. Left blank,

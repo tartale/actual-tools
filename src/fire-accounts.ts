@@ -418,6 +418,10 @@ export interface ClassifiedAccount {
   // untaxed. With it set, withdrawalTaxRate applies to the gain in each withdrawal; null applies it
   // to the whole withdrawal.
   costBasis: number | null
+  // The same thing entered as a share of the live balance instead (0.6 = 60% was paid in), for an
+  // account whose balance moves by deposits and withdrawals more than by growth. Never set together
+  // with costBasis; costBasisOf turns whichever it is into cents.
+  costBasisRate: number | null
   // Where this account's pot sits in the "drain pots in order" (sequential) withdrawal strategy --
   // Actual's own simulation engine drains pots in exactly the order the pots array lists them
   // (monteCarloSimulation.ts's drainOrder), so this is the one thing that array order encodes.
@@ -506,6 +510,7 @@ export interface FireAccountOverride {
   rothBasis?: number | null
   // See ClassifiedAccount's doc comment.
   costBasis?: number | null
+  costBasisRate?: number | null
   // See ClassifiedAccount's doc comment -- only meaningful for the "sequential" withdrawal strategy.
   withdrawalOrder?: number | null
 }
@@ -955,6 +960,12 @@ export function computeEmployerContribution(
   return Math.round(matchedBase * employerMatchRate)
 }
 
+// Function to work out an account's cost basis in cents against its balance today, however it was
+// entered. Null when it wasn't.
+export function costBasisOf(account: Pick<ClassifiedAccount, "costBasis" | "costBasisRate">, balance: number): number | null {
+  return account.costBasisRate != null ? account.costBasisRate * balance : account.costBasis
+}
+
 // Function to work out everything paid into an account in one future year: the employee's own
 // contribution after its yearly increases, plus the employer match on it, against a salary grown by
 // salaryColaRate. The one place this projection lives, so Bridge and Monte Carlo can't disagree.
@@ -1160,6 +1171,7 @@ export function classifyAccounts(
         mortgagePaymentInExpenses: override.mortgagePaymentInExpenses ?? true,
         rothBasis: override.rothBasis ?? null,
         costBasis: defaults.taxTreatment === "taxable" ? (override.costBasis ?? null) : null,
+        costBasisRate: defaults.taxTreatment === "taxable" ? (override.costBasisRate ?? null) : null,
         withdrawalOrder: override.withdrawalOrder ?? null,
         source: "override" as const,
       }
@@ -1196,6 +1208,7 @@ export function classifyAccounts(
         mortgagePaymentInExpenses: true,
         rothBasis: null,
         costBasis: null,
+        costBasisRate: null,
         withdrawalOrder: null,
         source: "heuristic" as const,
       }
@@ -1230,6 +1243,7 @@ export function classifyAccounts(
       mortgagePaymentInExpenses: true,
       rothBasis: null,
       costBasis: null,
+      costBasisRate: null,
       withdrawalOrder: null,
       source: "default" as const,
     }
@@ -1335,8 +1349,14 @@ export function parseFireConfig(parsed: unknown, path: string): FireConfig {
     if (override.contributionIncreaseRate != null && override.contributionIncreaseAmount != null) {
       throw new Error(`Invalid config in ${path}: "${override.match}" can have contributionIncreaseRate or contributionIncreaseAmount, not both.`)
     }
-    if (override.costBasis != null && (typeof override.costBasis !== "number" || override.costBasis < 0)) {
-      throw new Error(`Invalid config in ${path}: costBasis for "${override.match}" must be a non-negative number.`)
+    for (const field of ["costBasis", "costBasisRate"] as const) {
+      const value = override[field]
+      if (value != null && (typeof value !== "number" || value < 0)) {
+        throw new Error(`Invalid config in ${path}: ${field} for "${override.match}" must be a non-negative number.`)
+      }
+    }
+    if (override.costBasis != null && override.costBasisRate != null) {
+      throw new Error(`Invalid config in ${path}: "${override.match}" can have costBasis or costBasisRate, not both.`)
     }
     if (override.rothBasis != null && (typeof override.rothBasis !== "number" || override.rothBasis < 0)) {
       throw new Error(`Invalid config in ${path}: rothBasis for "${override.match}" must be a non-negative number.`)
