@@ -269,6 +269,40 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     expect(errors).toEqual([])
   }, 60000)
 
+  it("Simulation Settings shows the defaults in use, and a cleared field goes back to its default", async () => {
+    const { page: ui, errors } = await openDetachedPage()
+    await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+    const values = () =>
+      ui.evaluate(() =>
+        Object.fromEntries(
+          [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-section="simulation-settings"] :is(input, select)')].map((el) => [el.id, el.value]),
+        ),
+      )
+    expect(await values()).toMatchObject({
+      mcWithdrawalStrategy: "proportional",
+      mcMinimumWithdrawal: "0.00",
+      mcWithdrawalRuleType: "none",
+      wrProsperityTriggerPct: "20",
+      wrConsecutiveYears: "3",
+      mcReturnModel: "normal",
+      mcTaxModel: "flat",
+      mcInflationMean: "3",
+      mcInflationStdDev: "2",
+      mcSimulationCount: "5000",
+    })
+    expect(Object.values(await values())).not.toContain("")
+    expect(await ui.locator('[data-section="simulation-settings"]').innerHTML()).not.toContain("not entered")
+
+    await ui.locator('[data-section="simulation-settings"] .card-fold-toggle').click()
+    for (const typed of ["4.5", ""]) {
+      await ui.locator("#mcInflationMean").fill(typed)
+      await ui.locator("#mcInflationMean").press("Tab")
+      await waitIdle(ui)
+      expect(await ui.locator("#mcInflationMean").inputValue()).toBe(typed || "3")
+    }
+    expect(errors).toEqual([])
+  }, 60000)
+
   it("still shows a clear inline error (not a blank/broken result) if birth date is cleared", async () => {
     const { page: ui, errors } = await openDetachedPage()
     await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 }) // the example's own boot-time result

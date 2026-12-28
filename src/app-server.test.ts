@@ -9,6 +9,7 @@ import type { ActualConfig } from "./actual-helpers.ts"
 import { loadActualSession, writeActualSession } from "./actual-session.ts"
 import { loadFileDataSourceSession } from "./data-source-session.ts"
 import { DEFAULT_DASHBOARD_CONFIG } from "./fire-accounts.ts"
+import { DEFAULT_MONTE_CARLO_ASSUMPTIONS } from "./fire-dashboard.ts"
 import type { CheckResult } from "./fire-generate.ts"
 import type { SuggestionsResult } from "./fire-suggestions.ts"
 
@@ -135,6 +136,7 @@ describe("GET /api/retirement/state", () => {
     expect(res.status).toBe(200)
     const body = await readJson<StateResponse>(res)
     expect(body.dashboard).toEqual(DEFAULT_DASHBOARD_CONFIG)
+    expect(body.simulationDefaults).toMatchObject(DEFAULT_MONTE_CARLO_ASSUMPTIONS)
     expect(body.currentAge).toBeNull()
     expect(body.accounts).toHaveLength(1)
     expect(body.accounts[0]).toMatchObject({ id: "a1", type: "traditional-401k", isPortfolio: true })

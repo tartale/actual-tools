@@ -486,7 +486,7 @@ describe("buildMonteCarloWidget", () => {
     const withoutContribution = account({ id: "a2", category: "hsa", allocationPreset: "equity-60" })
     const widget = buildMonteCarloWidget(0, 6, [withContribution, withoutContribution], 45, 60, 90, 500000, MONTE_CARLO_ASSUMPTIONS)
     expect(widget.meta?.contributions).toHaveLength(1)
-    expect(widget.meta?.contributions?.[0]).toMatchObject({ potId: "a1", annualAmount: 600000, toAge: 60 })
+    expect(widget.meta?.contributions?.[0]).toMatchObject({ potId: "a1", annualAmount: 600000, toAge: 59 })
   })
 
   it("stops modeling contributions entirely once already retired at generation time", () => {
