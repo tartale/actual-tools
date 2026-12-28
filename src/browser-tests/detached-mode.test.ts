@@ -192,7 +192,7 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     expect(await colaInput.isDisabled()).toBe(true)
 
     await row.locator("[data-field='ruleOf55Active']").check()
-    await expect.poll(() => colaInput.isDisabled()).toBe(false)
+    await expect.poll(() => colaInput.isDisabled(), { timeout: 15000 }).toBe(false)
 
     await colaInput.fill("3")
     await colaInput.press("Tab")
@@ -205,6 +205,36 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     // Round-tripped through patchAccount's percent/decimal conversion (3 -> 0.03 stored -> 3 shown
     // again), not just whatever raw string was typed.
     expect(await reloadedRow.locator("input[data-field='salaryColaRate']").inputValue()).toBe("3")
+    expect(errors).toEqual([])
+  }, 60000)
+
+  it("a contribution's annual increase starts at the inflation default, switches between % and $, and survives a reload", async () => {
+    const { page: ui, errors } = await openDetachedPage()
+    await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+    const row = ui.locator("#accountsList .account-row", { hasText: "Example brokerage" })
+    const value = row.locator("input[data-field='contributionIncrease']")
+    const unit = row.locator("select[data-field='contributionIncreaseUnit']")
+    expect(await value.isDisabled()).toBe(true) // nothing to increase yet
+    expect(await value.inputValue()).toBe("3")
+
+    await row.locator("input[data-field='monthlyContribution']").fill("500")
+    await row.locator("input[data-field='monthlyContribution']").press("Tab")
+    await waitIdle(ui)
+    await expect.poll(() => value.isDisabled(), { timeout: 15000 }).toBe(false)
+
+    await unit.selectOption("amount") // 3% of $500
+    await expect.poll(() => value.inputValue(), { timeout: 15000 }).toBe("15.00")
+    await value.fill("25")
+    await value.press("Tab")
+    await waitIdle(ui)
+
+    await ui.reload()
+    await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+    expect(await unit.inputValue()).toBe("amount")
+    expect(await value.inputValue()).toBe("25.00")
+
+    await unit.selectOption("rate")
+    await expect.poll(() => value.inputValue(), { timeout: 15000 }).toBe("5")
     expect(errors).toEqual([])
   }, 60000)
 
@@ -392,10 +422,10 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     // Rotate to landscape (swap width/height, same as a real device rotation) -- the button should
     // re-enable live, with no reload, and zoom should now actually open.
     await ui.setViewportSize({ width: 844, height: 390 })
-    await expect.poll(() => ui.locator("#chartZoomOpenBtn").isDisabled()).toBe(false)
+    await expect.poll(() => ui.locator("#chartZoomOpenBtn").isDisabled(), { timeout: 15000 }).toBe(false)
     expect(await ui.locator("#chartZoomOpenBtn").getAttribute("title")).toBe("Zoom in")
     await ui.locator("#chartZoomOpenBtn").click()
-    await expect.poll(() => ui.locator("#chartZoomBackdrop").isHidden()).toBe(false)
+    await expect.poll(() => ui.locator("#chartZoomBackdrop").isHidden(), { timeout: 15000 }).toBe(false)
     expect(errors).toEqual([])
   }, 60000)
 

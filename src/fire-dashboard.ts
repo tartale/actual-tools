@@ -1,4 +1,4 @@
-import { employerContributionInYear, portfolioAccounts } from "./fire-accounts.ts"
+import { DEFAULT_INFLATION_MEAN, contributionsInYear, portfolioAccounts } from "./fire-accounts.ts"
 import type {
   ClassifiedAccount,
   DashboardConfig,
@@ -422,7 +422,7 @@ export const DEFAULT_MONTE_CARLO_ASSUMPTIONS: MonteCarloAssumptions = {
   returnModel: "normal",
   withdrawalRule: { type: "none" },
   minimumWithdrawal: 0,
-  inflationMean: 0.03,
+  inflationMean: DEFAULT_INFLATION_MEAN,
   inflationStdDev: 0.02,
   taxModel: "flat",
   taxBands: [],
@@ -475,46 +475,26 @@ export function expenseProjectionTypeWithOverride(dashboard: Pick<DashboardConfi
 }
 
 // Function to build the contribution entries for every portfolio account with a nonzero monthly
-// contribution: one recurring entry for the employee's own, plus any employer match. annualAmount is the monthly figure (cents) x12 -- Actual's own Monte Carlo
-// simulation reads it the same way. The last contribution is the year BEFORE retirementAge: toAge is
-// inclusive, and buildSpendingPhases starts retirement spending in the retirementAge year itself --
-// nobody is still funding an account from a paycheck once they've retired. Same cutoff as
-// simulateBridge's own accumulation phase. Already retired at generation time
-// (retirementAge <= currentAge) means there's no ongoing contribution to model at all.
+// contribution: one per year, since yearly increases and a salary-driven employer match mean it isn't
+// one steady amount. Each carries the exact figure Bridge uses for that year, so none are left for
+// the engine to inflate. The last is the year BEFORE retirementAge, when buildSpendingPhases starts
+// retirement spending -- nobody is still funding an account from a paycheck once they've retired.
 function buildContributions(accounts: readonly ClassifiedAccount[], currentAge: number, retirementAge: number): MonteCarloContributionMeta[] {
-  if (retirementAge <= currentAge) {
-    return []
-  }
   const contributions: MonteCarloContributionMeta[] = []
   for (const account of accounts) {
     if (!account.monthlyContribution) {
       continue
     }
-    contributions.push({
-      id: `contribution-${account.id}`,
-      name: account.name,
-      potId: account.id,
-      fromAge: null,
-      toAge: Math.ceil(retirementAge) - 1,
-      annualAmount: account.monthlyContribution * 12,
-      adjustsWithInflation: true,
-    })
-    // The employer match grows with salary, not inflation, and is capped by the employee's own
-    // contribution, so it isn't one steady amount -- one entry per year carries the exact figure
-    // Bridge uses for that year.
     for (let age = currentAge; age < retirementAge; age++) {
-      const annualAmount = employerContributionInYear(account, account.monthlyContribution * 12, age - currentAge)
-      if (annualAmount > 0) {
-        contributions.push({
-          id: `employer-match-${account.id}-${age}`,
-          name: `${account.name} (employer match)`,
-          potId: account.id,
-          fromAge: age,
-          toAge: age,
-          annualAmount,
-          adjustsWithInflation: false,
-        })
-      }
+      contributions.push({
+        id: `contribution-${account.id}-${age}`,
+        name: account.name,
+        potId: account.id,
+        fromAge: age,
+        toAge: age,
+        annualAmount: contributionsInYear(account, account.monthlyContribution * 12, age - currentAge),
+        adjustsWithInflation: false,
+      })
     }
   }
   return contributions

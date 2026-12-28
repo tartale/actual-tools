@@ -38,6 +38,8 @@ function account(overrides: Partial<ClassifiedAccount> & Pick<ClassifiedAccount,
     annualSalary: null,
     employerMatchRate: null,
     employerMatchCapRate: null,
+    contributionIncreaseRate: null,
+    contributionIncreaseAmount: null,
     salaryColaRate: null,
     hsaCoverage: null,
     hsaWithdrawalRestriction: null,
@@ -485,8 +487,9 @@ describe("buildMonteCarloWidget", () => {
     const withContribution = account({ id: "a1", category: "investment-taxable", allocationPreset: "equity-80", monthlyContribution: 50000 })
     const withoutContribution = account({ id: "a2", category: "hsa", allocationPreset: "equity-60" })
     const widget = buildMonteCarloWidget(0, 6, [withContribution, withoutContribution], 45, 60, 90, 500000, MONTE_CARLO_ASSUMPTIONS)
-    expect(widget.meta?.contributions).toHaveLength(1)
-    expect(widget.meta?.contributions?.[0]).toMatchObject({ potId: "a1", annualAmount: 600000, toAge: 59 })
+    expect(widget.meta?.contributions).toHaveLength(15) // ages 45 through 59
+    expect(widget.meta?.contributions?.every((entry) => entry.potId === "a1" && entry.annualAmount === 600000)).toBe(true)
+    expect(widget.meta?.contributions?.at(-1)).toMatchObject({ fromAge: 59, toAge: 59 })
   })
 
   it("stops modeling contributions entirely once already retired at generation time", () => {

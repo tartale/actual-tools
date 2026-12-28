@@ -1054,6 +1054,8 @@ function renderAccounts() {
 
     const showContribution = typeInfo.contributionAllowed
     const contributionValue = formatMoneyInputValue(account.monthlyContribution)
+    const increaseIsAmount = account.contributionIncreaseAmount != null
+    const increaseDisabled = !account.monthlyContribution
 
     const isRuleOf55Active = account.ruleOf55SeparationAge != null
     // A 401(k)-family account with no active employer relationship has nothing to contribute
@@ -1204,6 +1206,20 @@ function renderAccounts() {
             </div>
           </div>
           <div class="field">${account.limitLines.length ? `<div class="limit-lines">${account.limitLines.map((line) => `<div${line.startsWith("Age ") ? ' class="sub"' : ""}>${escapeHtml(line)}</div>`).join("")}</div>` : `<div class="limit-lines"><span class="empty">No IRS contribution limit applies to this account type.</span></div>`}</div>
+        </div>
+        <div class="contrib-pair contrib-increase">
+          <label>Annual increase<button type="button" class="help-icon" data-help="How much this monthly contribution goes up each year until retirement.&#10;&#10;% each year: grows by a percentage, compounding.&#10;&#10;$/mo each year: adds a fixed amount to the monthly contribution every year, e.g. $25 takes $500/mo to $525/mo next year.&#10;&#10;Defaults to your Inflation (mean) setting. Enter 0 to keep it flat; clear it to go back to the default. Future IRS limits aren't applied.">?</button></label>
+          <div class="field contrib-row">
+            <div class="input-affix ${increaseIsAmount ? "prefix-dollar" : "suffix-percent"}">
+              ${increaseIsAmount
+                ? `<input type="text" inputmode="decimal" data-field="contributionIncrease" aria-label="Annual increase" value="${formatMoneyInputValue(account.contributionIncreaseAmount)}" ${increaseDisabled ? "disabled" : ""}>`
+                : `<input type="number" min="0" step="0.5" data-field="contributionIncrease" aria-label="Annual increase" value="${Math.round(account.contributionIncreaseRate * 1000) / 10}" ${increaseDisabled ? "disabled" : ""}>`}
+            </div>
+            <select data-field="contributionIncreaseUnit" aria-label="Annual increase unit" ${increaseDisabled ? "disabled" : ""}>
+              <option value="rate" ${increaseIsAmount ? "" : "selected"}>% each year</option>
+              <option value="amount" ${increaseIsAmount ? "selected" : ""}>$/mo each year</option>
+            </select>
+          </div>
         </div>` : ""}
         ` : ""}
 
@@ -1311,6 +1327,25 @@ function renderAccounts() {
       attachMoneyFormatting(contribInput)
       contribInput.addEventListener("moneycommit", (e) => {
         runExclusive(() => patchAccount(account.id, { monthlyContribution: parseMoneyInputCents(e.target.value) }))
+      })
+    }
+    const increaseInput = row.querySelector("input[data-field='contributionIncrease']")
+    if (increaseInput) {
+      const patchIncrease = (rate, amount) => runExclusive(() => patchAccount(account.id, { contributionIncreaseRate: rate, contributionIncreaseAmount: amount }))
+      if (account.contributionIncreaseAmount != null) {
+        attachMoneyFormatting(increaseInput)
+        increaseInput.addEventListener("moneycommit", (e) => patchIncrease(null, parseMoneyInputCents(e.target.value)))
+      } else {
+        increaseInput.addEventListener("change", (e) => patchIncrease(e.target.value === "" ? null : parseFloat(e.target.value) / 100, null))
+      }
+      // Switching units converts the current increase to its nearest equivalent rather than
+      // starting over from blank.
+      row.querySelector("[data-field='contributionIncreaseUnit']").addEventListener("change", (e) => {
+        if (e.target.value === "amount") {
+          patchIncrease(null, Math.round((account.monthlyContribution * account.contributionIncreaseRate) / 100) * 100)
+        } else {
+          patchIncrease(Math.round((account.contributionIncreaseAmount / account.monthlyContribution) * 1000) / 1000, null)
+        }
       })
     }
     const earlyPenaltyCheckbox = row.querySelector("[data-field='earlyWithdrawalPenalty']")
