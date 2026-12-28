@@ -5449,7 +5449,9 @@ document.getElementById("transactionsChip").addEventListener("click", () => show
 document.getElementById("logoutBtn").addEventListener("click", async () => {
   if (SERVER_MODE === "detached") {
     // Nothing server-side to DELETE, and no other mode to return to -- resetting the draft and
-    // redrawing is the whole action (see clearDetachedDraft's own doc comment).
+    // redrawing is the whole action (see clearDetachedDraft's own doc comment). Asked first, since
+    // this is the only copy of the plan.
+    if (!confirm("Erase your plan and go back to the example? This can't be undone. To keep a copy, cancel and use Download plan first.")) return
     clearDetachedDraft()
     await showDetachedDraft()
     return

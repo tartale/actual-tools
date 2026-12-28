@@ -731,6 +731,20 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     await ui.locator("#addAccountBtn").click()
     await ui.waitForFunction(() => document.querySelector("#accountCountHint")?.textContent === "2 open accounts")
 
+    // Declining the prompt keeps everything.
+    const draft = () => ui.evaluate(() => localStorage.getItem("runway.detachedMode.draft.v1"))
+    const before = await draft()
+    const prompts: string[] = []
+    ui.once("dialog", (dialog) => {
+      prompts.push(dialog.message())
+      void dialog.dismiss()
+    })
+    await ui.locator("#logoutBtn").click()
+    expect(prompts).toEqual([expect.stringContaining("Download plan")])
+    expect(await draft()).toBe(before)
+    expect(await ui.locator("#accountsList").textContent()).toContain("New Account")
+
+    ui.once("dialog", (dialog) => void dialog.accept())
     await ui.locator("#logoutBtn").click()
     // Resets to the SAME seeded example defaultDetachedDraft() provides everywhere else -- not a
     // blank state (see its own doc comment) -- so #accountCountHint back to exactly 1 is the
