@@ -212,6 +212,7 @@ main:has(#page-retirement.active) { max-width: none; }
 .summary .tile .label { font-size: 10px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-faint); }
 .summary .tile .value { font-size: 13px; font-weight: 600; margin-top: 1px; color: var(--ink-strong); }
 .summary .tile .tile-note { font-size: 12px; font-weight: 400; color: var(--ink-faint); }
+.summary .tile .tile-note ul { margin: 0; padding-left: 16px; }
 
 /* Same bordered-box treatment as Budget's own single .card, wrapping the two columns together as
    one page-level container rather than leaving them floating directly on the page background --
