@@ -265,6 +265,34 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     expect(errors).toEqual([])
   }, 60000)
 
+  it("the account editor offers every setting that applies to each account type", async () => {
+    const { page: ui, errors } = await openDetachedPage()
+    const row = ui.locator("#accountsList .account-row")
+    const portfolio = ["allocationPreset", "contributionIncrease", "contributionIncreaseUnit", "customReturnMean", "customReturnStdDev", "customWithdrawalTaxRate", "monthlyContribution", "type"]
+    const early = ["earlyWithdrawalPenalty", "seppMethod", "seppStartAge"]
+    const basis = ["costBasis", "costBasisUnit"]
+    const employer = ["annualSalary", "employerMatchCapRate", "employerMatchRate", "ruleOf55Active", "ruleOf55SeparationAge", "salaryColaRate"]
+    const expected: Record<string, string[]> = {
+      brokerage: [...portfolio, ...basis],
+      savings: [...portfolio, ...basis],
+      "traditional-401k": [...portfolio, ...early, ...employer],
+      "roth-401k": [...portfolio, ...early, ...employer],
+      "traditional-ira": [...portfolio, ...early],
+      "roth-ira": [...portfolio, ...early, "rothBasis"],
+      hsa: [...portfolio, "hsaCoverage", "hsaWithdrawalRestriction"],
+      debt: ["mortgageBalanceAsOf", "mortgageBalanceAsOfDate", "mortgageExtraPrincipal", "mortgageInterestRate", "mortgageMonthlyPayment", "mortgagePaymentInExpenses", "type"],
+    }
+    for (const [type, fields] of Object.entries(expected)) {
+      await row.locator("select[data-field='type']").selectOption(type)
+      await waitIdle(ui)
+      const visible = await row.evaluate((el) =>
+        [...new Set([...el.querySelectorAll<HTMLElement>("[data-field]")].filter((field) => field.offsetParent !== null).map((field) => field.dataset.field))].sort(),
+      )
+      expect([type, visible]).toEqual([type, [...fields].sort()])
+    }
+    expect(errors).toEqual([])
+  }, 60000)
+
   it("a cost basis can be entered for a taxable account only, says what it means, and survives a reload", async () => {
     const { page: ui, errors } = await openDetachedPage()
     await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
