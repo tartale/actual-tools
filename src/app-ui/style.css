@@ -184,6 +184,9 @@ nav.sections[hidden] { display: none; }
 /* Privacy toggle sits at the far right of the bar, past the nav items. */
 #privacyToggle { margin-left: auto; }
 
+.plan-file-actions { display: flex; align-items: center; gap: 8px; }
+.plan-file-actions[hidden] { display: none; }
+
 /* --- Main --- */
 main { padding: 0 40px 56px; max-width: 1500px; flex: 1; }
 /* Retirement's own two-column split wants to use the full window, not cap out at main's own

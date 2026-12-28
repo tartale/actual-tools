@@ -209,6 +209,13 @@
         <div class="card" data-section="plan">
           <div class="card-head">
             <span class="card-head-title"><button type="button" class="card-fold-toggle" aria-expanded="true">▼</button><h2>Plan</h2></span>
+            <!-- Detached mode only: its plan is otherwise held by this one browser and nowhere else. -->
+            <span class="plan-file-actions" id="planFileActions" hidden>
+              <button type="button" class="btn secondary" id="downloadPlanBtn">Download plan</button>
+              <button type="button" class="btn secondary" id="loadPlanBtn">Load plan</button>
+              <button type="button" class="help-icon" data-help="This plan is saved only in this browser, so clearing your browsing data would erase it.&#10;&#10;Download plan saves everything on this page to a file, including any transactions you imported. Keep it as a backup, or load it in another browser.&#10;&#10;Load plan replaces what's here with a file you downloaded earlier.">?</button>
+              <input type="file" id="loadPlanPicker" accept=".json,application/json" hidden>
+            </span>
           </div>
           <div class="card-fold">
           <div class="card-body">

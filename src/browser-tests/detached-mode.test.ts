@@ -293,6 +293,97 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     expect(errors).toEqual([])
   }, 60000)
 
+  describe("plan files", () => {
+    const readDraft = (ui: Page) => ui.evaluate(() => JSON.parse(localStorage.getItem("runway.detachedMode.draft.v1") ?? "null") as { accounts: Record<string, unknown>[]; transactions: unknown; dashboard: Record<string, unknown> } | null)
+    const load = (ui: Page, content: string) => ui.locator("#loadPlanPicker").setInputFiles({ name: "plan.json", mimeType: "application/json", buffer: Buffer.from(content) })
+    const planFile = (plan: object, extra: object = {}) => JSON.stringify({ format: "runway-plan", version: 1, plan, ...extra })
+    const example = { dashboard: { birthDate: "1980-01-01", retirementAges: [60], fileModeAnnualExpense: 40000_00 }, accounts: [{ id: "x", name: "From file", balance: 300000_00, type: "brokerage", costBasis: 100000_00 }] }
+
+    it("a downloaded plan restores everything in a browser that has never seen it", async () => {
+      const { page: ui } = await openDetachedPage()
+      await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+      const today = new Date().toISOString().slice(0, 10)
+      await importViaModal(ui, { accountsCsv: "name,balance\nMy brokerage,250000.00\n", transactionsCsv: `Date,Category_Group,Category,Amount\n${today},Bills,Rent,-1500.00\n` })
+      await expect.poll(() => ui.locator("#transactionsChip").textContent(), { timeout: 15000 }).toContain("transactions.csv")
+      await waitIdle(ui)
+      await ui.locator("#planToAge").fill("88")
+      await ui.locator("#planToAge").press("Tab")
+      await expect.poll(async () => (await readDraft(ui))?.dashboard["planToAge"], { timeout: 15000 }).toBe(88)
+      const original = await readDraft(ui)
+      const [download] = await Promise.all([ui.waitForEvent("download"), ui.locator("#downloadPlanBtn").click()])
+      expect(download.suggestedFilename()).toMatch(/^runway-plan-\d{4}-\d\d-\d\d\.json$/)
+      const saved = join(dir, "plan.json")
+      await download.saveAs(saved)
+
+      const fresh = await (await (browser as Browser).newContext()).newPage()
+      const errors: string[] = []
+      fresh.on("pageerror", (error) => errors.push(error.message))
+      fresh.on("dialog", (dialog) => void dialog.accept())
+      await fresh.goto((server as RunningServer).url)
+      await fresh.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+      await fresh.locator("#loadPlanPicker").setInputFiles(saved)
+      await expect.poll(() => fresh.locator("#transactionsChip").textContent(), { timeout: 15000 }).toContain("transactions.csv")
+      expect(await fresh.locator("#planToAge").inputValue()).toBe("88")
+      expect(await fresh.locator("#accountsList").textContent()).toContain("My brokerage")
+      const withoutIds = (draft: Awaited<ReturnType<typeof readDraft>>) => ({ ...draft, accounts: draft?.accounts.map((account) => ({ ...account, id: null })) })
+      expect(withoutIds(await readDraft(fresh))).toEqual(withoutIds(original))
+      expect(errors).toEqual([])
+      await fresh.context().close()
+    }, 90000)
+
+    it("a file it can't use, or a declined replacement, leaves the current plan alone", async () => {
+      const { page: ui, errors } = await openDetachedPage()
+      await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+      const topError = () => ui.locator("#topError").textContent()
+      for (const [content, message] of [
+        ["not json", "isn't a plan file"],
+        [JSON.stringify({ accounts: [] }), "isn't a plan file"],
+        [planFile(example, { version: 99 }), "newer version"],
+        [planFile({ ...example, accounts: [{ ...example.accounts[0], type: "no-such-type" }] }), "no-such-type"],
+      ] as const) {
+        await load(ui, content)
+        await expect.poll(topError, { timeout: 15000 }).toContain(message)
+      }
+      ui.once("dialog", (dialog) => void dialog.dismiss())
+      const asked = ui.waitForEvent("dialog")
+      await load(ui, planFile(example))
+      expect((await asked).message()).toContain("plan.json")
+      await waitIdle(ui)
+      expect(await ui.locator("#accountsList").textContent()).toContain("Example brokerage")
+      expect(await readDraft(ui)).toBeNull()
+      expect(errors).toEqual([])
+    }, 60000)
+
+    it("a tampered file can't run anything or break out of a field", async () => {
+      const { page: ui, errors } = await openDetachedPage()
+      await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+      ui.on("dialog", (dialog) => void dialog.accept())
+      const bad = `"'><img src=x onerror="window.pwned=1">`
+      const today = new Date().toISOString().slice(0, 10)
+      await load(
+        ui,
+        planFile({
+          dashboard: {
+            ...example.dashboard,
+            socialSecurityStreams: [{ id: bad, label: bad, birthDate: null, claimingAge: 67, monthlyAt62: null, monthlyAt67: 1000_00, monthlyAt70: null }],
+            otherIncomeStreams: [{ id: bad, label: bad, startAge: 65, monthlyAmount: 100_00, customWithdrawalTaxRate: null }],
+            expenseAdjustments: [{ id: bad, name: bad, annualAmount: 1000_00, startAge: 50, endAge: null, inflate: true }],
+          },
+          accounts: [{ ...example.accounts[0], id: bad, name: bad }, { id: bad, name: "IRA", balance: 1000_00, type: "traditional-ira", accessAge: bad }, { id: bad, name: "Loan", balance: -1000_00, type: "debt", mortgageBalanceAsOfDate: bad }],
+          accountsSource: { fileName: bad, lastLoadedAt: bad },
+          transactions: { fileName: bad, content: `Date,Category_Group,Category,Amount\n${today},<img src=x onerror=window.pwned=1>,<img src=x onerror=window.pwned=1>,-1500.00\n`, lastLoadedAt: today },
+        }),
+      )
+      await expect.poll(() => ui.locator(".ss-stream-row").count(), { timeout: 15000 }).toBe(1)
+      expect(await ui.locator(".ss-label").inputValue()).toBe(bad)
+      expect(await ui.locator("#accountsList .account-row").count()).toBe(3)
+      await expect.poll(() => ui.locator("#expenseCategoryPicker").textContent(), { timeout: 15000 }).toContain("<img")
+      expect(await ui.locator("img").count()).toBe(0)
+      expect(await ui.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined()
+      expect(errors).toEqual([])
+    }, 60000)
+  })
+
   it("a cost basis can be entered for a taxable account only, says what it means, and survives a reload", async () => {
     const { page: ui, errors } = await openDetachedPage()
     await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
