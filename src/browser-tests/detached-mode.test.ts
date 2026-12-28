@@ -245,7 +245,7 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
       const loan = { type: "debt", mortgageInterestRate: 0.05, mortgageMonthlyPayment: 1000_00, mortgageBalanceAsOfDate: today, mortgageBalanceAsOf: 100000_00 }
       const brokerage = { id: "b", name: "Brokerage", balance: 500000_00, type: "brokerage" }
       const dashboard = { birthDate: "1986-01-01", retirementAges: [65], fileModeAnnualExpense: 50000_00 }
-      localStorage.setItem(key, JSON.stringify({ dashboard, accounts: [brokerage, { id: "m", name: "Mortgage", balance: -100000_00, ...loan }] }))
+      localStorage.setItem(key, JSON.stringify({ dashboard, accounts: [brokerage, { id: "m", name: "Mortgage", balance: -100000_00, ...loan }, { id: "r", name: "Rental Mortgage", balance: -100000_00, ...loan }] }))
     }, new Date().toISOString().slice(0, 10))
     await ui.reload()
     const row = ui.locator('.account-row[data-account-id="m"]')
@@ -258,7 +258,12 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
 
     await included.uncheck()
     await expect.poll(() => row.textContent(), { timeout: 15000 }).toContain("Adds $1,000")
-    await expect.poll(header, { timeout: 15000 }).toContain("$62,000.00/yr (incl. Mortgage +$12K)")
+    await expect.poll(header, { timeout: 15000 }).toContain("$62,000.00/yr")
+    expect(await ui.locator("#summaryTiles .tile-note li").allTextContents()).toEqual(["Mortgage: $12K"])
+    await waitIdle(ui)
+    await ui.locator('.account-row[data-account-id="r"] input[data-field="mortgagePaymentInExpenses"]').uncheck()
+    await expect.poll(header, { timeout: 15000 }).toContain("$74,000.00/yr")
+    expect(await ui.locator("#summaryTiles .tile-note li").allTextContents()).toEqual(["Mortgage: $12K", "Rental Mortgage: $12K"])
     await ui.reload()
     await included.waitFor()
     expect(await included.isChecked()).toBe(false)
