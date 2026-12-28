@@ -1,11 +1,11 @@
-import { fetchCategoryGroups, fetchDashboardWidgets, fetchHistoricalSpent, formatError } from "./actual-helpers.ts"
+import { fetchCategoryGroups, fetchHistoricalSpent, formatError } from "./actual-helpers.ts"
 import type { ActualConfig, CategoryMonth } from "./actual-helpers.ts"
 import type { AccountDataSource } from "./account-data-source.ts"
 import type { ClassifiedAccount, ExpenseAdjustment, ExpenseProjectionType } from "./fire-accounts.ts"
 import { categoryIdFromName, transactionCutoff } from "./file-account-data-source.ts"
 import type { FileTransactionRow } from "./file-account-data-source.ts"
 import { effectiveAccessAge, portfolioAccountIds } from "./fire-dashboard.ts"
-import type { MonteCarloAssumptions, MonteCarloCardMeta, RetirementIncomeStream } from "./fire-dashboard.ts"
+import type { MonteCarloAssumptions, RetirementIncomeStream } from "./fire-dashboard.ts"
 import {
   bridgeFinding,
   calculateMortgagePayoff,
@@ -308,9 +308,6 @@ export interface CheckOptions {
   currentAge: number
   retirementAges: readonly number[]
   planToAge: number
-  // Used only when no Monte Carlo widget exists yet to derive a real inflation assumption from
-  // instead.
-  fallbackInflationMean: number
   incomeStreams: readonly RetirementIncomeStream[]
   monteCarloAssumptions: MonteCarloAssumptions
   // See fire-dashboard.ts's expenseAdjustmentFactorWithOverride/spendHistoryMonthsWithOverride
@@ -431,24 +428,19 @@ export interface CheckResult {
   expenseAdjustments: readonly ExpenseAdjustment[]
 }
 
-// Function to analyze the dashboard that is actually live in Actual, rather than generating a new
-// one. Reads the imported widgets back through ActualQL, so it sees the state a person has been
-// editing in the app -- including changes this tool never made.
+// Function to run the whole retirement analysis -- Bridge, Monte Carlo and the findings derived from
+// them -- against real account balances and spending.
 //
 // actualConfig is null in file mode (issue #34/#35's follow-up, 2026-09-21) -- a
 // name,balance-only accounts file has no live Actual connection AND no transaction history at all
-// to derive spend/a Monte Carlo widget from, unlike every account this app otherwise analyzes. Two
-// things change when it's null:
-//   1. No Monte Carlo widget to import -- monteCarloMetas is just empty, the same "nothing
-//      imported yet" state a fresh Actual budget with no widget would produce (falls back to
-//      options.fallbackInflationMean below, same as ever).
-//   2. Spend comes from options.fileModeSpend instead of spendFromLocalSelection's own
-//      Actual-backed category-history lookup -- the caller (app-server.ts) computes it beforehand,
-//      in one of two ways, in this precedence: a transactions file's own real spend (see
-//      fire-generate.ts's annualSpendFromTransactions) when one's been imported and it comes back
-//      nonzero, else fire-accounts.ts's flat fileModeAnnualExpense (defaulting to
-//      DEFAULT_FILE_MODE_ANNUAL_EXPENSE). Required (never null) whenever actualConfig itself is
-//      null -- there's nothing else this function could fall back to.
+// to derive spend from, unlike every account this app otherwise analyzes. Spend then comes from
+// options.fileModeSpend instead of spendFromLocalSelection's own Actual-backed category-history
+// lookup -- the caller (app-server.ts) computes it beforehand, in one of two ways, in this
+// precedence: a transactions file's own real spend (see fire-generate.ts's
+// annualSpendFromTransactions) when one's been imported and it comes back nonzero, else
+// fire-accounts.ts's flat fileModeAnnualExpense (defaulting to DEFAULT_FILE_MODE_ANNUAL_EXPENSE).
+// Required (never null) whenever actualConfig itself is null -- there's nothing else this function
+// could fall back to.
 export async function checkDashboard(
   actualConfig: ActualConfig | null,
   dataSource: AccountDataSource,
@@ -460,7 +452,6 @@ export async function checkDashboard(
     accounts.flatMap((account) => (account.monthlyContribution == null ? [] : [[account.id, account.monthlyContribution * 12] as [string, number]])),
   )
 
-  let monteCarloMetas: MonteCarloCardMeta[] = []
   let annualSpend: number
   let spendBasis: string | null
   if (actualConfig == null) {
@@ -469,12 +460,6 @@ export async function checkDashboard(
     }
     ;({ annualSpend, basis: spendBasis } = options.fileModeSpend)
   } else {
-    const widgets = await fetchDashboardWidgets<unknown>(actualConfig, null)
-    monteCarloMetas = widgets
-      .filter((widget) => widget.type === "monte-carlo-card")
-      .map((widget) => widget.meta as MonteCarloCardMeta | null)
-      .filter((meta): meta is MonteCarloCardMeta => meta !== null)
-
     // Entirely local -- see spendFromLocalSelection's own doc comment for why this never falls
     // back to reading a live Actual crossover widget's own checklist.
     const groups = await fetchCategoryGroups(actualConfig)
@@ -497,9 +482,9 @@ export async function checkDashboard(
     monthlyAmount: Math.round(stream.annualAmount / 12),
   }))
 
-  // Prefer the inflation the live dashboard is actually simulating with; fall back only when
-  // nothing has been imported yet.
-  const inflationMean = monteCarloMetas[0]?.inflationMean ?? options.fallbackInflationMean
+  // The same Inflation (mean) setting Monte Carlo runs with. null is the engine's own way of saying
+  // no inflation at all.
+  const inflationMean = options.monteCarloAssumptions.inflationMean ?? 0
 
   // Function to get one age's own net effect of every configured ExpenseAdjustment, split into an
   // inflating (today's-dollars, netted in before inflating) and fixed (nominal, added after) part

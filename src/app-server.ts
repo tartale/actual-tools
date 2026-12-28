@@ -1386,7 +1386,6 @@ export async function startAppServer(options: AppServerOptions): Promise<Running
         const accounts: ClassifiedAccount[] = classifyAccounts(rawAccounts, fireConfig, fireConfig.dashboard.birthDate, irsLimits)
         const result = await checkDashboard(fileDataSourceSession === null ? requireActualConfig() : null, dataSource, accounts, {
           ...plan,
-          fallbackInflationMean: 0.03,
           federalTaxBrackets,
           federalPovertyGuidelines,
           fileModeSpend: fileDataSourceSession === null ? null : fileModeSpend(fileDataSourceSession, plan.expenseAdjustmentFactor, plan.spendHistoryMonths, fireConfig.dashboard.fileModeAnnualExpense, plan.crossoverExpenseCategoryIds, fireConfig.dashboard.fileModeSpendSource, plan.expenseProjectionType),
@@ -1500,7 +1499,6 @@ export async function startAppServer(options: AppServerOptions): Promise<Running
         )
         const result = await checkDashboard(null, dataSource, accounts, {
           ...plan,
-          fallbackInflationMean: 0.03,
           federalTaxBrackets,
           federalPovertyGuidelines,
           fileModeSpend: fileModeSpendResult,
@@ -1596,7 +1594,6 @@ export async function startAppServer(options: AppServerOptions): Promise<Running
           accounts,
           {
             ...plan,
-            fallbackInflationMean: 0.03,
             federalTaxBrackets,
             federalPovertyGuidelines,
             fileModeSpend: fileDataSourceSession === null ? null : fileModeSpend(fileDataSourceSession, plan.expenseAdjustmentFactor, plan.spendHistoryMonths, fireConfig.dashboard.fileModeAnnualExpense, plan.crossoverExpenseCategoryIds, fireConfig.dashboard.fileModeSpendSource, plan.expenseProjectionType),

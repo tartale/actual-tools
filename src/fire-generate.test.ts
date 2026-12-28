@@ -22,7 +22,6 @@ const baseOptions: CheckOptions = {
   currentAge: 55,
   retirementAges: [55],
   planToAge: 85,
-  fallbackInflationMean: 0.03,
   incomeStreams: [],
   monteCarloAssumptions: DEFAULT_MONTE_CARLO_ASSUMPTIONS,
   crossoverExpenseCategoryIds: null,
@@ -66,9 +65,18 @@ describe("checkDashboard in file mode (actualConfig: null)", () => {
     // No transaction ledger for a file source -- fetchAccountHistory always returns empty (see
     // its own doc comment), so there's nothing for the chart's lookback window to draw.
     expect(result.bridgeResults[0]?.history).toEqual([])
-    // No Monte Carlo widget to import in file mode -- falls back to fallbackInflationMean, the
-    // same "nothing imported yet" state a fresh Actual budget with no widget would produce.
-    expect(result.inflationMean).toBe(baseOptions.fallbackInflationMean)
+    expect(result.inflationMean).toBe(DEFAULT_MONTE_CARLO_ASSUMPTIONS.inflationMean)
+  })
+
+  it("projects Bridge with the Inflation (mean) setting Monte Carlo runs with", async () => {
+    const dataSource = fileAccountDataSource("accounts.csv", "name,balance\nBrokerage,500000.00\n")
+    const accounts = classifyAccounts(await dataSource.fetchAccounts(), { accounts: [] }, "1970-01-01", null)
+    const lastSpendAt = async (inflationMean: number) => {
+      const result = await checkDashboard(null, dataSource, accounts, { ...baseOptions, monteCarloAssumptions: { ...DEFAULT_MONTE_CARLO_ASSUMPTIONS, inflationMean }, fileModeSpend: { annualSpend: 10000_00, basis: null } })
+      return result.bridgeResults[0]?.timeline[10]?.projectedSpend
+    }
+    expect(await lastSpendAt(0)).toBeCloseTo(10000_00, 0)
+    expect(await lastSpendAt(0.05)).toBeCloseTo(10000_00 * 1.05 ** 10, 0)
   })
 
   // Issue #67 -- earliestViableRetirementAge itself is already thoroughly covered, with exact
@@ -337,7 +345,6 @@ describe("checkDashboard with the Actual-backed AccountDataSource (regression: #
       vi.fn(async (url: string | URL) => {
         const u = new URL(url)
         if (u.hostname !== "actual.test") return realFetch(url)
-        if (/\/run-query$/.test(u.pathname)) return { ok: true, status: 200, json: async () => ({ data: [] }) } as Response
         if (/\/categorygroups$/.test(u.pathname)) return { ok: true, status: 200, json: async () => ({ data: [] }) } as Response
         if (/\/months\/[^/]+\/categories$/.test(u.pathname)) return { ok: true, status: 200, json: async () => ({ data: [] }) } as Response
         if (/\/accounts\/[^/]+\/transactions/.test(u.pathname)) return { ok: true, status: 200, json: async () => ({ data: [{ amount: 250_000_00 }] }) } as Response
@@ -388,7 +395,6 @@ describe("checkDashboard with the Actual-backed AccountDataSource (regression: #
           const spent = byMonth[monthMatch[1] as string] ?? 0
           return { ok: true, status: 200, json: async () => ({ data: [{ id: "cat-1", name: "Rent", is_income: false, hidden: false, group_id: "g1", spent, budgeted: 0, balance: 0, carryover: false }] }) } as Response
         }
-        if (/\/run-query$/.test(u.pathname)) return { ok: true, status: 200, json: async () => ({ data: [] }) } as Response
         if (/\/accounts\/[^/]+\/transactions/.test(u.pathname)) return { ok: true, status: 200, json: async () => ({ data: [] }) } as Response
         throw new Error(`Unhandled fetch in test: ${u.pathname}`)
       }),
