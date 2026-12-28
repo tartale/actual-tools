@@ -1270,6 +1270,44 @@ function renderAccounts() {
             ? "Tax applies to the whole withdrawal until a cost basis is entered."
             : `About ${Math.round(100 * (account.balance > 0 ? Math.max(0, 1 - account.costBasisAmount / account.balance) : 0))}% of this account is gains; only that part is taxed.`
         }</div>` : ""}
+        <div class="field full ${account.accessAge !== null ? "" : "hidden"}">
+          <label class="checkbox-label"><input type="checkbox" data-field="earlyWithdrawalPenalty" ${account.earlyWithdrawalPenalty ? "checked" : ""}> Accept the 10% early withdrawal penalty for full access now, instead of waiting for age ${account.accessAge}<button type="button" class="help-icon" data-help="IRC §72(t): an early distribution from a qualified retirement plan owes an extra 10% on top of ordinary income tax. Enabling this makes the account fully accessible right away in the Bridge check, at that extra cost for any year before its normal access age.">?</button></label>
+        </div>
+        <div class="employer-block ${account.seppMethod ? "" : "inactive"} ${account.accessAge !== null ? "" : "hidden"}">
+          <div class="field full">
+            <label>72(t) SEPP election<button type="button" class="help-icon" data-help="Substantially Equal Periodic Payments -- an IRS-approved way to take penalty-free early distributions before your normal access age, in exchange for a MANDATORY annual amount the app computes for you (it must continue for the longer of 5 years or until you reach 59½, or the penalty applies retroactively to everything already taken).&#10;&#10;RMD method: this year's balance ÷ this year's own IRS life-expectancy factor -- recalculated every year, so it moves with the market.&#10;&#10;Fixed amortization: a level payment, calculated once at the start from your balance, life expectancy, and a chosen interest rate -- like a mortgage payment, it never changes afterward.">?</button></label>
+            <select data-field="seppMethod">
+              <option value="" ${account.seppMethod == null ? "selected" : ""}>Not electing</option>
+              <option value="rmd" ${account.seppMethod === "rmd" ? "selected" : ""}>RMD method</option>
+              <option value="amortization" ${account.seppMethod === "amortization" ? "selected" : ""}>Fixed amortization</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Start age</label>
+            <input type="number" min="1" data-field="seppStartAge" value="${account.seppStartAge ?? ""}" ${account.seppMethod ? "" : "disabled"}>
+          </div>
+          <div class="field ${account.seppMethod === "amortization" ? "" : "hidden"}">
+            <label>Interest rate</label>
+            <div class="input-affix suffix-percent">
+              <input type="number" min="0" step="0.1" data-field="seppInterestRate" value="${account.seppInterestRate != null ? account.seppInterestRate * 100 : ""}" ${account.seppMethod === "amortization" ? "" : "disabled"}>
+            </div>
+          </div>
+          ${account.seppAnnualAmount != null ? `<div class="derived">≈ ${moneySpan(account.seppAnnualAmount)}/yr mandatory once started</div>` : ""}
+        </div>
+        ${account.type === "hsa" ? `
+        <div class="field full">
+          <label>Withdrawals<button type="button" class="help-icon" data-help="Unrestricted treats this HSA like any other tax-free pot -- withdrawable for any spend, same as today.&#10;&#10;Fixed annual estimate caps what the simulation draws from this account each year at your own estimate of annual medical expenses (grown forward with inflation, same as your planned spending) -- anything beyond that comes from your other accounts instead, modeling the real-world restriction that only medical spend gets this account's tax-free withdrawal treatment.">?</button></label>
+          <div class="radio-row">
+            <label><input type="radio" name="hsaRestriction-${account.id}" data-field="hsaWithdrawalRestriction" value="" ${account.hsaWithdrawalRestriction !== "fixed" ? "checked" : ""}> Unrestricted</label>
+            <label><input type="radio" name="hsaRestriction-${account.id}" data-field="hsaWithdrawalRestriction" value="fixed" ${account.hsaWithdrawalRestriction === "fixed" ? "checked" : ""}> Restrict to medical expenses</label>
+          </div>
+        </div>
+        <div class="field hsa-medical-expense-field" ${account.hsaWithdrawalRestriction === "fixed" ? "" : "hidden"}>
+          <label>Estimated annual medical expenses</label>
+          <div class="input-affix prefix-dollar">
+            <input type="text" inputmode="decimal" data-field="hsaAnnualMedicalExpense" value="${formatMoneyInputValue(account.hsaAnnualMedicalExpense)}" placeholder="not entered">
+          </div>
+        </div>` : ""}
         ${account.type === "roth-ira" ? `
         <div class="field wide">
           <label>Contributed basis (withdrawable anytime)<button type="button" class="help-icon" data-help="Optional. Roth IRA contributions (not earnings) can be withdrawn tax- and penalty-free at any age (IRC §408A(d)(4)) -- affects the Analyze tab's Bridge check only, not the generated Monte Carlo widget.">?</button></label>
