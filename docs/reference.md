@@ -596,7 +596,8 @@ withdrawal, withdrawal rule, return model, tax model, tax bands, inflation
 **Returns & taxes**, **Tax bands**, and **Inflation & simulation**
 sub-sections. Every field here is set once and applies to every
 retirement-age comparison being simulated, rather than needing to be
-re-entered per age. A field left blank keeps today's plain default; a
+re-entered per age. A field you haven't set shows the default the
+simulation is using, and clearing a field goes back to it; a
 field set here overrides that default for every scenario's simulation.
 Withdrawal rule picks a type (guardrails, ratcheting, floor &
 ceiling, boundaries) and reveals that type's own parameters — switching
@@ -622,7 +623,8 @@ exposure, so it defaults to a cash allocation instead of stocks. The type
 drives everything else about the account, and which fields even show up:
 
 - **Allocation** and **monthly contribution** — shown for every portfolio
-  type (retirement/HSA/taxable). A contribution can be a plain number, or
+  type (retirement/HSA/taxable). Contributions run through the year before
+  each retirement age being compared, then stop. A contribution can be a plain number, or
   toggled to **Max**, which resolves live to the remainder of that type's
   shared IRS limit after every other account's explicit contribution in
   the same limit group (401(k)/403(b) share one limit; Traditional and

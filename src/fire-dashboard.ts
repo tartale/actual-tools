@@ -12,6 +12,7 @@ import type {
   MonteCarloWithdrawalStrategy,
   TaxTreatment,
 } from "./fire-accounts.ts"
+import { WITHDRAWAL_RULE_DEFAULTS } from "./vendor/monte-carlo/monte-carlo-engine.ts"
 
 // Account classification helpers, the Monte Carlo widget/pot builder this app's own in-app
 // simulation (fire-monte-carlo.ts) runs on internally, and the plan-wide "Simulation settings"
@@ -428,6 +429,13 @@ export const DEFAULT_MONTE_CARLO_ASSUMPTIONS: MonteCarloAssumptions = {
   simulationCount: 5000,
 }
 
+// What the Simulation Settings card shows for a field nobody has overridden. withdrawalRule carries
+// every rule type's own parameters, which the engine fills in for whichever type is picked.
+export const SIMULATION_SETTING_DEFAULTS = {
+  ...DEFAULT_MONTE_CARLO_ASSUMPTIONS,
+  withdrawalRule: { ...WITHDRAWAL_RULE_DEFAULTS, ...DEFAULT_MONTE_CARLO_ASSUMPTIONS.withdrawalRule },
+}
+
 // Function to layer a person's "Simulation settings" overrides over the plain defaults used to
 // actually run this app's own in-app Monte Carlo simulation (see fire-monte-carlo.ts).
 export function monteCarloAssumptionsWithOverrides(dashboard: DashboardConfig): MonteCarloAssumptions {
@@ -468,9 +476,10 @@ export function expenseProjectionTypeWithOverride(dashboard: Pick<DashboardConfi
 
 // Function to build one recurring-contribution entry per portfolio account with a nonzero monthly
 // contribution. annualAmount is the monthly figure (cents) x12 -- Actual's own Monte Carlo
-// simulation reads it the same way. Contributions stop at retirement (toAge: retirementAge, mirroring
-// buildSpendingPhases' retirement-spending phase starting at that same age) -- nobody is still
-// funding an account from a paycheck once they've retired. Already retired at generation time
+// simulation reads it the same way. The last contribution is the year BEFORE retirementAge: toAge is
+// inclusive, and buildSpendingPhases starts retirement spending in the retirementAge year itself --
+// nobody is still funding an account from a paycheck once they've retired. Same cutoff as
+// simulateBridge's own accumulation phase. Already retired at generation time
 // (retirementAge <= currentAge) means there's no ongoing contribution to model at all.
 function buildContributions(accounts: readonly ClassifiedAccount[], currentAge: number, retirementAge: number): MonteCarloContributionMeta[] {
   if (retirementAge <= currentAge) {
@@ -486,7 +495,7 @@ function buildContributions(accounts: readonly ClassifiedAccount[], currentAge: 
       name: account.name,
       potId: account.id,
       fromAge: null,
-      toAge: retirementAge,
+      toAge: Math.ceil(retirementAge) - 1,
       annualAmount: account.monthlyContribution * 12,
       adjustsWithInflation: true,
     })

@@ -74,6 +74,7 @@ import { annualSpendFromTransactions, checkDashboard } from "./fire-generate.ts"
 import { generateSuggestions } from "./fire-suggestions.ts"
 import {
   ALLOCATION_PRESET_RETURNS,
+  SIMULATION_SETTING_DEFAULTS,
   WITHDRAWAL_TAX_RATES,
   expenseAdjustmentFactorWithOverride,
   expenseProjectionTypeWithOverride,
@@ -263,6 +264,7 @@ interface StateResponse {
   irsLifeExpectancyAvailable: boolean
   accountTypes: Record<AccountType, AccountTypeInfo>
   allocationPresets: { value: MonteCarloAllocationPreset; label: string }[]
+  simulationDefaults: typeof SIMULATION_SETTING_DEFAULTS
   accounts: AccountState[]
 }
 
@@ -427,6 +429,7 @@ async function buildStateFromConfig(
     irsLifeExpectancyAvailable: irsLifeExpectancy !== null,
     accountTypes,
     allocationPresets: MONTE_CARLO_ALLOCATION_PRESETS.map((value) => ({ value, label: MONTE_CARLO_ALLOCATION_PRESET_LABELS[value] })),
+    simulationDefaults: SIMULATION_SETTING_DEFAULTS,
     accounts,
   }
 }

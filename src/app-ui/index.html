@@ -352,7 +352,6 @@
               <div class="field">
                 <label for="mcWithdrawalStrategy">Withdrawal strategy<button type="button" class="help-icon" data-help="How the annual withdrawal is taken when you have more than one pot.&#10;&#10;Split proportionally across pots: split across pots based on their current balances.&#10;&#10;Drain pots in order: drain the first pot before touching the next, in the order set in Accounts.&#10;&#10;Spend from the best performer first: each year, drain the pot with the highest return last year -- spend cash after a stock crash so it can recover, and spend stocks in boom years. The first year uses the listed order.&#10;&#10;Keep pots at their target mix: withdrawals come from whichever pots have grown above their share of your starting mix, pulling the portfolio back toward it.&#10;&#10;Pots that haven't reached their access age yet are skipped until they unlock.">?</button></label>
                 <select id="mcWithdrawalStrategy">
-                  <option value="">not entered</option>
                   <option value="proportional">Split proportionally across pots</option>
                   <option value="sequential">Drain pots in order</option>
                   <option value="best-performer">Spend from the best performer first</option>
@@ -361,12 +360,11 @@
               </div>
               <div class="field">
                 <label for="mcMinimumWithdrawal">Minimum withdrawal<button type="button" class="help-icon" data-help="The annual withdrawal never drops below this amount, no matter what the rule says. It only applies in years with planned spending -- a spending phase set to 0 takes nothing.&#10;&#10;Like your planned spending, it's in today's money and rises with inflation. Set to 0 for no floor.">?</button></label>
-                <div class="input-affix prefix-dollar"><input type="text" inputmode="decimal" id="mcMinimumWithdrawal" placeholder="not entered"></div>
+                <div class="input-affix prefix-dollar"><input type="text" inputmode="decimal" id="mcMinimumWithdrawal"></div>
               </div>
               <div class="field">
                 <label for="mcWithdrawalRuleType">Withdrawal rule<button type="button" class="help-icon" data-help="Dynamic strategies that adjust your withdrawal each year based on how the pots are doing, instead of blindly taking the same inflation-adjusted amount.&#10;&#10;Guardrails (Guyton-Klinger): compares this year's withdrawal rate to the planned rate. Drift too far above it (Preservation trigger) and spending is cut (Preservation cut); drift too far below it (Prosperity trigger) and spending is raised (Prosperity increase).&#10;&#10;Ratcheting (Kitces): a one-way raise. Once the accessible balance holds above a multiple of its starting value (Balance threshold) for enough years running (Consecutive years), spending is permanently raised (Ratchet increase) -- it never cuts.&#10;&#10;Floor &amp; ceiling (Bengen): withdraws the same share of the accessible balance every year (fixed at the first spending year's own rate), but clamped to stay within a band under (Floor) and over (Ceiling) the planned amount.&#10;&#10;Boundaries: cuts spending (Upper cut) once the withdrawal rate rises above an upper threshold (Upper rate threshold), and raises it (Lower increase) once the rate falls below a lower one (Lower rate threshold).">?</button></label>
                 <select id="mcWithdrawalRuleType">
-                  <option value="">not entered</option>
                   <option value="none">None (fixed withdrawals)</option>
                   <option value="guardrails">Guardrails (Guyton-Klinger)</option>
                   <option value="ratcheting">Ratcheting (Kitces)</option>
@@ -440,7 +438,6 @@
               <div class="field">
                 <label for="mcReturnModel">Return model<button type="button" class="help-icon" data-help="How each simulated year's investment return is generated.&#10;&#10;Random: drawn from a normal distribution around each pot's expected return and volatility. All pots experience the same market conditions each year, scaled by their own volatility.&#10;&#10;Historical, shuffled: drawn from actual US market years (1928 onwards) in random order.&#10;&#10;Historical sequences: replays real market history, one scenario per starting year.">?</button></label>
                 <select id="mcReturnModel">
-                  <option value="">not entered</option>
                   <option value="normal">Random (normal distribution)</option>
                   <option value="historical-bootstrap">Historical returns, shuffled</option>
                   <option value="historical-sequence">Historical sequences (replay)</option>
@@ -449,7 +446,6 @@
               <div class="field">
                 <label for="mcTaxModel">Tax model<button type="button" class="help-icon" data-help="Your yearly spending is what you keep after tax; the simulation withdraws extra to cover the tax.&#10;&#10;Flat rate: each pot has one effective tax rate on its withdrawals -- simple and jurisdiction-free.&#10;&#10;Tax bands: enter your own progressive bands, and each pot declares how much of a withdrawal counts as taxable income. The bands apply to each year's combined taxable withdrawals.">?</button></label>
                 <select id="mcTaxModel">
-                  <option value="">not entered</option>
                   <option value="flat">Flat rate per pot</option>
                   <option value="bands">Tax bands (progressive)</option>
                 </select>
@@ -461,16 +457,16 @@
             <div class="income-label">Inflation &amp; simulation</div>
             <div class="income-grid">
               <div class="field">
-                <label for="mcInflationMean">Inflation (mean)<button type="button" class="help-icon" data-help="The average yearly rise in prices. When set, your planned spending grows with it so your spending power is maintained.&#10;&#10;Leave blank to keep withdrawals flat.">?</button></label>
-                <div class="input-affix suffix-percent"><input type="number" step="0.1" id="mcInflationMean" placeholder="not entered"></div>
+                <label for="mcInflationMean">Inflation (mean)<button type="button" class="help-icon" data-help="The average yearly rise in prices. When set, your planned spending grows with it so your spending power is maintained.&#10;&#10;Set to 0 to keep withdrawals flat.">?</button></label>
+                <div class="input-affix suffix-percent"><input type="number" step="0.1" id="mcInflationMean"></div>
               </div>
               <div class="field">
                 <label for="mcInflationStdDev">Inflation (std dev)<button type="button" class="help-icon" data-help="Real-world inflation bounces around from year to year rather than staying fixed. When set, each simulated year draws its own inflation rate around the mean.&#10;&#10;Around 2% matches how much US inflation has varied in recent decades. Set to 0 to use the fixed mean rate every year.">?</button></label>
-                <div class="input-affix suffix-percent"><input type="number" step="0.1" id="mcInflationStdDev" placeholder="not entered"></div>
+                <div class="input-affix suffix-percent"><input type="number" step="0.1" id="mcInflationStdDev"></div>
               </div>
               <div class="field">
                 <label for="mcSimulationCount">Simulation count<button type="button" class="help-icon" data-help="How many random scenarios to run. More simulations give a steadier result but take slightly longer.">?</button></label>
-                <input type="number" min="1" step="1" id="mcSimulationCount" placeholder="not entered">
+                <input type="number" min="1" step="1" id="mcSimulationCount">
               </div>
             </div>
           </div>
