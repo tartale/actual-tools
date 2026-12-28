@@ -253,8 +253,12 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     expect(await included.isChecked()).toBe(true)
     expect(await row.textContent()).toContain("Your expenses drop by $1,000")
 
+    const header = () => ui.locator("#summaryTiles").textContent()
+    await expect.poll(header, { timeout: 15000 }).toContain("$50,000.00/yr")
+
     await included.uncheck()
     await expect.poll(() => row.textContent(), { timeout: 15000 }).toContain("Adds $1,000")
+    await expect.poll(header, { timeout: 15000 }).toContain("$62,000.00/yr (incl. Mortgage +$12K)")
     await ui.reload()
     await included.waitFor()
     expect(await included.isChecked()).toBe(false)

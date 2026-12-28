@@ -786,7 +786,10 @@ a plain per-account default:
   payment as a category), your expenses stay as they are and drop by the
   payment at payoff. Unchecked (you record it as a transfer, or left it out
   of a typed-in figure), the payment plus any extra principal is added on
-  top until payoff. Either way the payment itself is never inflated. With
+  top until payoff. Either way the payment itself is never inflated. **Projected
+  Expenses** at the top of the page is what this year costs in total: any
+  added payment and any planned expense change already in effect are part
+  of it, and listed next to it. With
   the box checked, extra principal shortens the payoff but isn't part of
   the drop — it's a discretionary overpayment, often funded outside your
   regular budgeted spend.
