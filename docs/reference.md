@@ -781,16 +781,15 @@ a plain per-account default:
   "Retirement income" above), and, per debt account with payoff fields
   filled in (any loan — a mortgage, a HELOC, a car loan — the fields are
   just named after the common case), once that loan is projected to be
-  paid off. **This assumes the regular payment is counted in your
-  budgeted spend already** (the common Actual setup — a category you
-  fund monthly, not a bare account-to-account transfer); if yours is
-  tracked purely as a transfer, it was never part of the simulated
-  spend, and this phase would overstate the reduction. An extra
-  principal amount you've entered shortens the payoff itself but is
-  deliberately **not** added to what frees up once paid off — it's a
-  discretionary overpayment, often funded outside your regular budgeted
-  spend (its own separate, unselected category, or straight from
-  savings) even when the regular payment is tracked normally.
+  paid off. Each debt has a **Payment already included in my
+  expenses** checkbox. Checked (the default, and right when you budget the
+  payment as a category), your expenses stay as they are and drop by the
+  payment at payoff. Unchecked (you record it as a transfer, or left it out
+  of a typed-in figure), the payment plus any extra principal is added on
+  top until payoff. Either way the payment itself is never inflated. With
+  the box checked, extra principal shortens the payoff but isn't part of
+  the drop — it's a discretionary overpayment, often funded outside your
+  regular budgeted spend.
 
 **Check** re-runs Bridge and Monte Carlo directly against your current
 config and real, live account data every time the page loads or a field

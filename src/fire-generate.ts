@@ -242,22 +242,18 @@ export function annualSpendFromTransactions(
   return { annualSpend, basis }
 }
 
-// Function to turn each debt account's own mortgage-payoff projection (see
-// calculateMortgagePayoff) into a guaranteed-income-shaped stream: once the loan is paid off, that
-// monthly payment stops going out, which is economically the same as new income arriving --
-// simulated the same way as a pension/Social Security stream (see fire-dashboard.ts's
-// RetirementIncomeStream) rather than as its own mechanism. currentAge is a whole-year integer
-// (see ageFromBirthDate) while monthsRemaining is precise, so the payoff age is rounded to the
-// nearest year -- the same granularity every other age in this plan (retirementAge, planToAge)
-// already uses.
+// Function to turn each debt account with a projected payoff (see calculateMortgagePayoff) into
+// planned expense changes, plus the payoff itself for the page to report. A loan payment is a fixed
+// amount that inflation never raises, and it ends at payoff, so either way it is carried as a flat
+// expense until then. When the plan's expenses already count it (mortgagePaymentInExpenses), it is
+// also taken out of them for good, or it would be counted twice and inflated every year.
 //
-// Assumes the mortgage payment is counted in the trailing spend the simulation already draws
-// from (i.e. budgeted as a category, the common Actual setup for a loan payment) -- if a person's
-// budget tracks it purely as an account-to-account transfer instead, it was never part of
-// annualSpend to begin with, and this would overstate the reduction. No way to tell which from
-// account data alone -- documented here and in the README rather than silently assumed correct.
-function debtPayoffIncomeStreams(accounts: readonly ClassifiedAccount[], currentAge: number): RetirementIncomeStream[] {
-  const streams: RetirementIncomeStream[] = []
+// currentAge is a whole-year integer (see ageFromBirthDate) while monthsRemaining is precise, so
+// the payoff age is rounded to the nearest year -- the same granularity every other age in this
+// plan already uses.
+function debtPaymentAdjustments(accounts: readonly ClassifiedAccount[], currentAge: number): { payoffs: DebtPayoff[]; adjustments: ExpenseAdjustment[] } {
+  const payoffs: DebtPayoff[] = []
+  const adjustments: ExpenseAdjustment[] = []
   for (const account of accounts) {
     if (account.mortgageInterestRate == null || account.mortgageMonthlyPayment == null || account.mortgageBalanceAsOfDate == null || account.mortgageBalanceAsOf == null) {
       continue
@@ -272,23 +268,19 @@ function debtPayoffIncomeStreams(accounts: readonly ClassifiedAccount[], current
     if ("error" in payoff || payoff.monthsRemaining <= 0) {
       continue
     }
-    streams.push({
-      id: `debt-payoff-${account.id}`,
-      name: `${account.name} paid off`,
-      startAge: currentAge + Math.round(payoff.monthsRemaining / 12),
-      // Deliberately NOT (mortgageMonthlyPayment + mortgageExtraPrincipal): the netting below this
-      // still rests on the same documented assumption as ever -- "this payment is already counted
-      // in your budgeted spend" -- and that holds far less often for extra principal specifically.
-      // It's a discretionary overpayment, commonly funded from savings/a windfall rather than a
-      // routine tracked bill, and can genuinely be its own separate (unselected) category even when
-      // the regular payment is tracked -- confirmed against a real plan this generalization was
-      // checked against, where exactly that was true. mortgageExtraPrincipal still shortens the
-      // payoff itself (see calculateMortgagePayoff above, which needs both to get the date right);
-      // it just doesn't also free up spend once paid off.
-      annualAmount: account.mortgageMonthlyPayment * 12,
-    })
+    const payoffAge = currentAge + Math.round(payoff.monthsRemaining / 12)
+    // Extra principal only counts when the plan's expenses don't include this loan at all. When
+    // they do, that says the regular payment is budgeted, which holds far less often for a
+    // discretionary overpayment -- commonly its own unselected category, or paid from savings.
+    const monthlyAmount = account.mortgageMonthlyPayment + (account.mortgagePaymentInExpenses ? 0 : (account.mortgageExtraPrincipal ?? 0))
+    const annualAmount = monthlyAmount * 12
+    payoffs.push({ accountName: account.name, payoffAge, monthlyAmount })
+    adjustments.push({ id: `debt-payment-${account.id}`, name: `${account.name} payment`, annualAmount, startAge: 0, endAge: payoffAge - 1, inflate: false })
+    if (account.mortgagePaymentInExpenses) {
+      adjustments.push({ id: `debt-budgeted-${account.id}`, name: `${account.name} payment in expenses`, annualAmount: -annualAmount, startAge: 0, endAge: null, inflate: true })
+    }
   }
-  return streams
+  return { payoffs, adjustments }
 }
 
 export interface RuleOf55Boost {
@@ -405,9 +397,7 @@ export interface CheckResult {
   portfolioTotal: number
   ruleOf55Boosts: RuleOf55Boost[]
   debtPayoffs: DebtPayoff[]
-  // Pension and Social Security only -- options.incomeStreams before debtStreams are merged into
-  // the local incomeStreams below, so the Bridge chart can mark "income starts here" without also
-  // duplicating the debt-payoff markers it already draws from debtPayoffs above.
+  // Pension and Social Security, so the Bridge chart can mark "income starts here."
   incomeStreams: readonly RetirementIncomeStream[]
   // One entry per scenario that actually crosses 400% FPL somewhere between retiring and
   // planToAge -- empty (not an error) whenever household size/filing status/either reference file
@@ -474,13 +464,8 @@ export async function checkDashboard(
     ))
   }
 
-  const debtStreams = debtPayoffIncomeStreams(accounts, options.currentAge)
-  const incomeStreams = [...options.incomeStreams, ...debtStreams]
-  const debtPayoffs: DebtPayoff[] = debtStreams.map((stream) => ({
-    accountName: stream.name.replace(/ paid off$/, ""),
-    payoffAge: stream.startAge,
-    monthlyAmount: Math.round(stream.annualAmount / 12),
-  }))
+  const { payoffs: debtPayoffs, adjustments: debtAdjustments } = debtPaymentAdjustments(accounts, options.currentAge)
+  const expenseAdjustments = [...options.expenseAdjustments, ...debtAdjustments]
 
   // The same Inflation (mean) setting Monte Carlo runs with. null is the engine's own way of saying
   // no inflation at all.
@@ -496,7 +481,7 @@ export async function checkDashboard(
   const expenseAdjustmentAt = (age: number): { inflating: number; fixed: number } => {
     let inflating = 0
     let fixed = 0
-    for (const adjustment of options.expenseAdjustments) {
+    for (const adjustment of expenseAdjustments) {
       if (age < adjustment.startAge || (adjustment.endAge != null && age > adjustment.endAge)) continue
       if (adjustment.inflate) inflating += adjustment.annualAmount
       else fixed += adjustment.annualAmount
@@ -766,7 +751,7 @@ export async function checkDashboard(
       options.planToAge,
       annualSpend,
       inflationMean,
-      incomeStreams,
+      options.incomeStreams,
       taxDeferredCapAt,
       rothConversionAmountAt,
       expenseAdjustmentAt,
@@ -809,7 +794,7 @@ export async function checkDashboard(
     options.planToAge,
     annualSpend,
     inflationMean,
-    incomeStreams,
+    options.incomeStreams,
     taxDeferredCapAt,
     rothConversionAmountAt,
     expenseAdjustmentAt,
@@ -866,7 +851,7 @@ export async function checkDashboard(
     try {
       monteCarloByAge = options.retirementAges.map((retirementAge) => ({
         retirementAge,
-        result: runRetirementMonteCarlo(accounts, balances, options.currentAge, retirementAge, options.planToAge, annualSpend, options.monteCarloAssumptions, incomeStreams, options.expenseAdjustments),
+        result: runRetirementMonteCarlo(accounts, balances, options.currentAge, retirementAge, options.planToAge, annualSpend, options.monteCarloAssumptions, options.incomeStreams, expenseAdjustments),
       }))
     } catch {
       // Leave empty -- an incomplete "custom" allocation just means no Monte Carlo results this

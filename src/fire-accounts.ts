@@ -402,6 +402,9 @@ export interface ClassifiedAccount {
   mortgageBalanceAsOfDate: string | null
   mortgageBalanceAsOf: number | null
   mortgageExtraPrincipal: number | null
+  // debt only: whether the plan's own expenses already count this payment. True leaves them as
+  // entered; false adds the payment on top until the loan is paid off.
+  mortgagePaymentInExpenses: boolean
   // roth-ira only -- cumulative contributions ever made (cost basis), in cents. IRC
   // Sec. 408A(d)(4)'s ordering rule lets a Roth IRA's own contributions/conversions be withdrawn
   // tax- and penalty-free at any age, before touching earnings, unlike every other retirement
@@ -493,6 +496,8 @@ export interface FireAccountOverride {
   // itself so the UI can keep showing the real minimum payment separately from what's actually
   // being sent.
   mortgageExtraPrincipal?: number
+  // Absent means true. See ClassifiedAccount's doc comment.
+  mortgagePaymentInExpenses?: boolean
   // See ClassifiedAccount's doc comment -- only meaningful for roth-ira.
   rothBasis?: number | null
   // See ClassifiedAccount's doc comment -- only meaningful for the "sequential" withdrawal strategy.
@@ -1146,6 +1151,7 @@ export function classifyAccounts(
         mortgageBalanceAsOfDate: override.mortgageBalanceAsOfDate ?? null,
         mortgageBalanceAsOf: override.mortgageBalanceAsOf ?? null,
         mortgageExtraPrincipal: override.mortgageExtraPrincipal ?? null,
+        mortgagePaymentInExpenses: override.mortgagePaymentInExpenses ?? true,
         rothBasis: override.rothBasis ?? null,
         withdrawalOrder: override.withdrawalOrder ?? null,
         source: "override" as const,
@@ -1180,6 +1186,7 @@ export function classifyAccounts(
         mortgageBalanceAsOfDate: null,
         mortgageBalanceAsOf: null,
         mortgageExtraPrincipal: null,
+        mortgagePaymentInExpenses: true,
         rothBasis: null,
         withdrawalOrder: null,
         source: "heuristic" as const,
@@ -1212,6 +1219,7 @@ export function classifyAccounts(
       mortgageBalanceAsOfDate: null,
       mortgageBalanceAsOf: null,
       mortgageExtraPrincipal: null,
+      mortgagePaymentInExpenses: true,
       rothBasis: null,
       withdrawalOrder: null,
       source: "default" as const,
@@ -1335,6 +1343,9 @@ export function parseFireConfig(parsed: unknown, path: string): FireConfig {
     }
     if (override.ruleOf55SeparationAge != null && (typeof override.ruleOf55SeparationAge !== "number" || override.ruleOf55SeparationAge <= 0)) {
       throw new Error(`Invalid config in ${path}: ruleOf55SeparationAge for "${override.match}" must be a positive number.`)
+    }
+    if (override.mortgagePaymentInExpenses != null && typeof override.mortgagePaymentInExpenses !== "boolean") {
+      throw new Error(`Invalid config in ${path}: mortgagePaymentInExpenses for "${override.match}" must be a boolean.`)
     }
     if (override.earlyWithdrawalPenalty != null && typeof override.earlyWithdrawalPenalty !== "boolean") {
       throw new Error(`Invalid config in ${path}: earlyWithdrawalPenalty for "${override.match}" must be a boolean.`)

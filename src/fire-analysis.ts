@@ -29,8 +29,17 @@ export interface MortgageDetails {
 }
 
 export interface MortgagePayoff {
+  // From today, not from the balance's own date. 0 once the payoff date has passed.
   monthsRemaining: number
   payoffDate: string
+}
+
+// Function to count the months from one date to a later one, rounding a part month up. 0 if it has
+// already passed.
+function monthsUntil(payoffDate: string, asOf: Date): number {
+  const [year, month, day] = payoffDate.split("-").map(Number) as [number, number, number]
+  const months = (year - asOf.getUTCFullYear()) * 12 + (month - 1 - asOf.getUTCMonth()) + (day > asOf.getUTCDate() ? 1 : 0)
+  return Math.max(0, months)
 }
 
 // Function to project a standard amortizing loan forward from its own stated balance/date (not
@@ -39,7 +48,7 @@ export interface MortgagePayoff {
 // independent anchor point) to a payoff date, using the standard fixed-payment amortization
 // formula. Returns an error, not a nonsensical date, when the payment doesn't even cover the
 // interest accruing each month -- the balance would grow forever, not reach zero.
-export function calculateMortgagePayoff(details: MortgageDetails): MortgagePayoff | { error: string } {
+export function calculateMortgagePayoff(details: MortgageDetails, asOf: Date = new Date()): MortgagePayoff | { error: string } {
   const monthlyRate = details.interestRate / 12
   // Extra principal is just more cash applied to the same declining balance every month -- the
   // amortization math below has no notion of "scheduled" vs. "extra," so the two are summed once
@@ -52,15 +61,15 @@ export function calculateMortgagePayoff(details: MortgageDetails): MortgagePayof
     if (payment <= 0) {
       return { error: "Monthly payment must be greater than zero." }
     }
-    const monthsRemaining = Math.ceil(details.balanceAsOf / payment)
-    return { monthsRemaining, payoffDate: addMonthsToDate(details.balanceAsOfDate, monthsRemaining) }
+    const payoffDate = addMonthsToDate(details.balanceAsOfDate, Math.ceil(details.balanceAsOf / payment))
+    return { monthsRemaining: monthsUntil(payoffDate, asOf), payoffDate }
   }
   const monthlyInterest = details.balanceAsOf * monthlyRate
   if (payment <= monthlyInterest) {
     return { error: "Payment doesn't cover the interest accruing each month -- the balance would grow, not shrink." }
   }
-  const monthsRemaining = Math.ceil(-Math.log(1 - (details.balanceAsOf * monthlyRate) / payment) / Math.log(1 + monthlyRate))
-  return { monthsRemaining, payoffDate: addMonthsToDate(details.balanceAsOfDate, monthsRemaining) }
+  const payoffDate = addMonthsToDate(details.balanceAsOfDate, Math.ceil(-Math.log(1 - (details.balanceAsOf * monthlyRate) / payment) / Math.log(1 + monthlyRate)))
+  return { monthsRemaining: monthsUntil(payoffDate, asOf), payoffDate }
 }
 
 // One portfolio account reduced to just what the bridge projection needs. accessAge here is
@@ -554,8 +563,8 @@ export function simulateBridge(
     // projectedSpend (see BridgeYear's own doc comment for why that one stays gross).
     // Netted at annualAmount * (1 - withdrawalTaxRate), not the raw gross figure -- withdrawalTaxRate
     // defaults to 0 (every stream except an "other" income one with a real rate, see
-    // RetirementIncomeStream's own doc comment), so this is unchanged for pension/Social
-    // Security/debt-payoff streams and only actually reduces the netted amount for the new case.
+    // RetirementIncomeStream's own doc comment), so this is unchanged for Social
+    // Security streams and only actually reduces the netted amount for the new case.
     const incomeAtAge = incomeStreams.filter((stream) => stream.startAge <= age).reduce((sum, stream) => sum + stream.annualAmount * (1 - (stream.withdrawalTaxRate ?? 0)), 0)
     // See expenseAdjustmentAt's own doc comment above for why this splits into an inflating (today's-
     // dollars, netted in here) and a fixed (nominal, added after inflating below) part.

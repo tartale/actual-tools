@@ -259,9 +259,8 @@ export function buildPot(account: ClassifiedAccount & { allocationPreset: MonteC
 export interface RetirementIncomeStream {
   id: string
   name: string
-  // Classifies a stream for MAGI purposes (fire-generate.ts's ordinaryIncomeAt) -- undefined for a
-  // stream that's neither (debt-payoff, see fire-generate.ts's debtPayoffIncomeStreams), which
-  // correctly counts toward neither pensionIncome nor socialSecurityBenefit there.
+  // Classifies a stream for MAGI purposes (fire-generate.ts's ordinaryIncomeAt). A stream with
+  // neither counts toward neither pensionIncome nor socialSecurityBenefit there.
   kind?: "social-security" | "other"
   startAge: number
   // Always the GROSS figure -- see withdrawalTaxRate below for how much of it actually reduces the
@@ -335,17 +334,18 @@ export function retirementIncomeStreams(
 // guaranteed income exceeding spend doesn't mean the portfolio owes the plan money.
 // expenseAdjustments layers in a SIGNED effect on top of income's own reduction -- positive
 // increases the withdrawal, negative reduces it (see ExpenseAdjustment's own doc comment,
-// fire-accounts.ts). Treated as a today's-dollars figure regardless of its own inflate flag:
-// Monte Carlo's spending-phase model only knows a figure the engine itself inflates every
-// simulated year (same as annualSpendCents/income streams already are), with no notion of a
-// phase-spanning FIXED nominal amount the way Bridge's own per-year loop can represent -- a
-// deliberate approximation specific to this engine, not a precise match to Bridge's own math.
+// fire-accounts.ts). The engine inflates every phase's amount each simulated year, so one with
+// inflate: false (a flat amount, like a loan payment) gets a phase per year, each shrunk by the
+// expected inflation up to that year so it comes back out at the amount entered. Exact at the mean;
+// a run with higher or lower inflation than expected drifts from it by that difference.
 export function buildSpendingPhases(
   currentAge: number,
   retirementAge: number,
   annualSpendCents: number,
   incomeStreams: readonly RetirementIncomeStream[] = [],
   expenseAdjustments: readonly ExpenseAdjustment[] = [],
+  inflationMean = 0,
+  targetAge = 0,
 ): MonteCarloSpendingPhaseMeta[] {
   const alreadyRetired = retirementAge <= currentAge
   const effectiveStart = Math.max(retirementAge, currentAge)
@@ -370,7 +370,7 @@ export function buildSpendingPhases(
   const incomeEffectAt = (age: number): number =>
     incomeStreams.filter((stream) => stream.startAge <= age).reduce((sum, stream) => sum + stream.annualAmount * (1 - (stream.withdrawalTaxRate ?? 0)), 0)
   const adjustmentEffectAt = (age: number): number =>
-    expenseAdjustments.filter((adjustment) => adjustment.startAge <= age && (adjustment.endAge == null || adjustment.endAge >= age)).reduce((sum, adjustment) => sum + adjustment.annualAmount, 0)
+    expenseAdjustments.filter((adjustment) => adjustment.startAge <= age && (adjustment.endAge == null || adjustment.endAge >= age)).reduce((sum, adjustment) => sum + adjustment.annualAmount / (adjustment.inflate ? 1 : Math.pow(1 + inflationMean, age - currentAge)), 0)
 
   phases.push({
     id: "retirement-spending",
@@ -391,7 +391,14 @@ export function buildSpendingPhases(
       ...(adjustment.endAge != null ? [{ age: adjustment.endAge + 1, id: `expense-${adjustment.id}-end`, name: `${adjustment.name} ends` }] : []),
     ])
     .filter((boundary) => boundary.age > effectiveStart)
-  const laterBoundaries = [...laterIncome, ...laterAdjustments].sort((a, b) => a.age - b.age)
+  const laterFlatYears = expenseAdjustments
+    .filter((adjustment) => !adjustment.inflate)
+    .flatMap((adjustment) => {
+      const first = Math.max(adjustment.startAge, effectiveStart) + 1
+      const last = Math.min(adjustment.endAge ?? targetAge, targetAge)
+      return Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => ({ age: first + index, id: `expense-${adjustment.id}-${first + index}`, name: adjustment.name }))
+    })
+  const laterBoundaries = [...laterIncome, ...laterAdjustments, ...laterFlatYears].sort((a, b) => a.age - b.age)
 
   for (const boundary of laterBoundaries) {
     phases.push({
@@ -558,7 +565,7 @@ export function buildMonteCarloWidget(
       returnModel: assumptions.returnModel,
       withdrawalRule: assumptions.withdrawalRule,
       minimumWithdrawal: assumptions.minimumWithdrawal,
-      spendingPhases: buildSpendingPhases(currentAge, retirementAge, annualSpendCents, incomeStreams, expenseAdjustments),
+      spendingPhases: buildSpendingPhases(currentAge, retirementAge, annualSpendCents, incomeStreams, expenseAdjustments, assumptions.inflationMean ?? 0, targetAge),
       contributions: buildContributions(eligibleAccounts, currentAge, retirementAge),
       inflationMean: assumptions.inflationMean,
       inflationStdDev: assumptions.inflationStdDev,
