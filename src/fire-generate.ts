@@ -24,6 +24,7 @@ import { estimateMagi } from "./federal-tax-brackets.ts"
 import type { FederalTaxBrackets, FilingStatus } from "./federal-tax-brackets.ts"
 import { federalPovertyGuideline } from "./federal-poverty-guidelines.ts"
 import type { FederalPovertyGuidelines } from "./federal-poverty-guidelines.ts"
+import type { IrsLifeExpectancyTable } from "./irs-life-expectancy.ts"
 
 // The non-CLI guts of what used to be reports-fire.ts's main(): fetching real data and analyzing
 // the dashboard, returning a plain structured result rather than printing one -- consumed by
@@ -326,6 +327,8 @@ export interface CheckOptions {
   // same convention.
   householdSize: number | null
   federalPovertyGuidelines: FederalPovertyGuidelines | null
+  // For 72(t) payments. Null leaves an account that elected them locked until its normal age.
+  irsLifeExpectancy: IrsLifeExpectancyTable | null
   // Target %FPL ceiling -- when set (plus the four fields above), the bridge/MAGI simulation caps
   // tax-deferred withdrawals at whatever this %FPL implies instead of draining accounts by plain
   // withdrawalOrder alone. See taxDeferredCapAt below.
@@ -611,7 +614,16 @@ export async function checkDashboard(
   // are non-decreasing step functions), so a plain integer binary search over cents (~40
   // iterations, cheap closed-form calls, no trajectory simulation needed) is simpler and more
   // robust here than inverting the piecewise SS-taxability formula algebraically.
-  const taxDeferredCapAt = (age: number, realizedGains: number): number | null => {
+  const taxDeferredCapAt = (age: number, realizedGains: number): number | null => roomUnderMagiCeiling(age, (gross) => ({ grossTaxDeferredWithdrawal: gross, realizedGains }))
+
+  // The same ceiling from the other side: how much gain fits, given what tax-deferred money the year
+  // has to take anyway.
+  const realizedGainsCapAt = (age: number, grossTaxDeferredWithdrawal: number): number | null =>
+    roomUnderMagiCeiling(age, (gross) => ({ grossTaxDeferredWithdrawal, realizedGains: gross }))
+
+  // Function to find the largest amount of one kind of income that keeps a year's MAGI at the plan's
+  // target %FPL. Null when no target applies.
+  function roomUnderMagiCeiling(age: number, incomeWith: (gross: number) => { grossTaxDeferredWithdrawal: number; realizedGains: number }): number | null {
     if (
       options.acaTargetPctFpl == null ||
       options.householdSize == null ||
@@ -630,7 +642,7 @@ export async function checkDashboard(
     let hi = 100_000_000_000 // $1B in cents -- comfortably past any real withdrawal; binary search converges regardless
     for (let i = 0; i < 40; i++) {
       const mid = (lo + hi) / 2
-      const magi = estimateMagi({ grossTaxDeferredWithdrawal: mid, rothConversionAmount: 0, pensionIncome, socialSecurityBenefit, realizedGains }, options.filingStatus, options.federalTaxBrackets).magi
+      const magi = estimateMagi({ ...incomeWith(mid), rothConversionAmount: 0, pensionIncome, socialSecurityBenefit }, options.filingStatus, options.federalTaxBrackets).magi
       if (magi <= targetMagi) lo = mid
       else hi = mid
     }
@@ -751,7 +763,7 @@ export async function checkDashboard(
   // toBridgeAccounts) still depends on retirementAge, so it's resolved per scenario like everything
   // else here, not shared across them the way monteCarloHistory above is.
   const bridgeResults = options.retirementAges.map((retirementAge) => {
-    const currentBridgeAccounts = toBridgeAccounts(accounts, balances, contributionsAnnualByAccount, retirementAge)
+    const currentBridgeAccounts = toBridgeAccounts(accounts, balances, contributionsAnnualByAccount, retirementAge, options.irsLifeExpectancy)
     const result = simulateBridge(
       currentBridgeAccounts,
       options.currentAge,
@@ -764,13 +776,14 @@ export async function checkDashboard(
       rothConversionAmountAt,
       expenseAdjustmentAt,
       hsaWithdrawalCapAt,
+      realizedGainsCapAt,
     )
     // Ends on a real point at currentAge itself (today's live balance, not a historical one) --
     // ties the last real-history year to "now" so the chart has something to draw a line between
     // even with only one year of lookback, and (for a retirementAge equal to currentAge) meets
     // timeline's own first point exactly rather than leaving a one-year gap right before it.
     const history = [
-      ...historicalAges.map((age) => historicalBridgeYear(toBridgeAccounts(accounts, historicalBalancesByAge.get(age) as Map<string, number>, contributionsAnnualByAccount, retirementAge), age, projectedSpendAt(age))),
+      ...historicalAges.map((age) => historicalBridgeYear(toBridgeAccounts(accounts, historicalBalancesByAge.get(age) as Map<string, number>, contributionsAnnualByAccount, retirementAge, options.irsLifeExpectancy), age, projectedSpendAt(age))),
       ...(historicalAges.length > 0 ? [historicalBridgeYear(currentBridgeAccounts, options.currentAge, projectedSpendAt(options.currentAge))] : []),
     ]
     return attachMagi({ ...result, history })
@@ -807,13 +820,14 @@ export async function checkDashboard(
     rothConversionAmountAt,
     expenseAdjustmentAt,
     hsaWithdrawalCapAt,
+    realizedGainsCapAt,
+    options.irsLifeExpectancy,
   )
 
   // The ACA subsidy cliff, as a chart marker (see renderBridgeChart in app.js) rather than a text
   // line -- unlike the MAGI/tax-bracket finding above, this is inherently a "when does this happen"
-  // fact, not a single-point-in-time one, so it belongs on the age axis. One entry per scenario,
-  // and only for a scenario that actually crosses 400% FPL somewhere between retiring and planToAge
-  // -- most don't, and a marker for "still under the cliff" would just be noise. Walks every whole
+  // fact, not a single-point-in-time one, so it belongs on the age axis. One entry each time a
+  // scenario goes over 400% FPL between retiring and planToAge -- most never do, and a marker for "still under the cliff" would just be noise. Walks every whole
   // year rather than only the ages accessibility can change at, since netWithdrawalNeed itself isn't
   // monotonic either (a pension/Social Security stream starting can lower it) -- the product of the
   // two isn't guaranteed monotonic, so there's no shortcut past checking each year in order. Stops
@@ -835,13 +849,15 @@ export async function checkDashboard(
     for (const result of bridgeResults) {
       const lastFundedAge = result.depletionAge != null ? result.depletionAge - 1 : options.planToAge
       const lastAcaRelevantAge = options.medicareAge != null ? options.medicareAge - 1 : options.planToAge
+      let wasOver = false
       for (let age = result.retirementAge; age <= Math.min(options.planToAge, lastFundedAge, lastAcaRelevantAge); age++) {
         const estimate = estimateMagi(magiInputsAt(age, result), options.filingStatus, options.federalTaxBrackets)
         const pctFPL = (estimate.magi / inflateGuideline(baseGuideline, age)) * 100
-        if (pctFPL > 400) {
+        // One entry each time MAGI goes over, not one per year it stays there.
+        if (pctFPL > 400 && !wasOver) {
           acaCliffCrossings.push({ retirementAge: result.retirementAge, crossesAtAge: age, pctFPL: Math.round(pctFPL * 10) / 10 })
-          break
         }
+        wasOver = pctFPL > 400
       }
     }
   }
@@ -858,7 +874,7 @@ export async function checkDashboard(
     try {
       monteCarloByAge = options.retirementAges.map((retirementAge) => ({
         retirementAge,
-        result: runRetirementMonteCarlo(accounts, balances, options.currentAge, retirementAge, options.planToAge, annualSpend, options.monteCarloAssumptions, options.incomeStreams, expenseAdjustments),
+        result: runRetirementMonteCarlo(accounts, balances, options.currentAge, retirementAge, options.planToAge, annualSpend, options.monteCarloAssumptions, options.incomeStreams, expenseAdjustments, options.irsLifeExpectancy),
       }))
     } catch {
       // Leave empty -- an incomplete "custom" allocation just means no Monte Carlo results this

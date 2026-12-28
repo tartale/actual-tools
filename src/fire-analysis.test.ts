@@ -9,6 +9,7 @@ import {
   monteCarloFinding,
   projectAccountBalance,
   projectedGainShare,
+  seppShareOf,
   simulateBridge,
   toBridgeAccounts,
 } from "./fire-analysis.ts"
@@ -26,6 +27,7 @@ function bridgeAccount(overrides: Partial<BridgeAccount> & Pick<BridgeAccount, "
   return {
     name: "Some Account",
     accessAge: null,
+    sepp: null,
     annualContribution: 0,
     costBasis: null,
     annualSalary: null,
@@ -631,6 +633,85 @@ describe("cost basis", () => {
     const { timeline } = simulateBridge(accounts, 60, 60, 61, 150_00, 0, [], (_, gains) => Math.max(0, 100_00 - gains))
     expect(timeline[0]?.withdrawalsByAccountId?.ira).toBeCloseTo(50_00, -1)
     expect(timeline[0]?.realizedGains).toBeCloseTo(50_00, -1)
+  })
+})
+
+describe("72(t) payments", () => {
+  // factorByAge[0] stands in for every age: a flat 20 years, so $1,000,000 at 0% pays $50,000.
+  const table = { tableRevisionYear: 2022, source: "test", factorByAge: [20] }
+  const ira = (overrides: Partial<ClassifiedAccount> = {}) =>
+    account({ id: "ira", category: "retirement-tax-deferred", type: "traditional-ira", taxTreatment: "tax-deferred", accessAge: 59, customReturnMean: 0, customWithdrawalTaxRate: 0, seppMethod: "amortization", seppStartAge: 54, seppInterestRate: 0, ...overrides })
+  const cash = account({ id: "cash", category: "investment-taxable", type: "savings", taxTreatment: "taxable", customReturnMean: 0, customWithdrawalTaxRate: 0 })
+  const run = (accounts: ClassifiedAccount[], spend: number, retirementAge = 54, balances = new Map([["ira", 1_000_000_00], ["cash", 1_000_000_00]])) =>
+    simulateBridge(toBridgeAccounts(accounts, balances, new Map(), retirementAge, table), retirementAge, retirementAge, 65, spend, 0)
+  const drawn = (result: ReturnType<typeof run>, id: string) => result.timeline.slice(0, 7).map((year) => Math.round((year.withdrawalsByAccountId?.[id] ?? 0) / 100))
+
+  it("pay the scheduled amount and no more, until the later of five years or the normal access age", () => {
+    const result = run([ira(), cash], 80_000_00)
+    // 54 through 58 on schedule with cash covering the rest, then the account is open at 59.
+    expect(drawn(result, "ira").slice(0, 5)).toEqual([50000, 50000, 50000, 50000, 50000])
+    expect(drawn(result, "cash").slice(0, 5)).toEqual([30000, 30000, 30000, 30000, 30000])
+    expect(result.timeline[0]?.lockedBalance).toBe(1_000_000_00)
+    expect(result.timeline[5]?.lockedBalance).toBe(0)
+    expect(result.timeline[0]?.grossTaxDeferredWithdrawal).toBe(50_000_00)
+    // Started at 57, five years runs past 59.
+    expect(run([ira({ seppStartAge: 57 }), cash], 80_000_00, 57).timeline.map((year) => year.lockedBalance === 0)).toEqual([false, false, false, false, false, true, true, true, true])
+  })
+
+  it("can't be stretched to cover a shortfall", () => {
+    expect(run([ira()], 80_000_00).depletionAge).toBe(54)
+    expect(run([ira()], 50_000_00).depletionAge).toBeNull()
+  })
+
+  it("come out even when they aren't needed, and what's left over is spent next year", () => {
+    const result = run([ira(), cash], 20_000_00)
+    expect(drawn(result, "ira").slice(0, 5)).toEqual([50000, 50000, 50000, 50000, 50000])
+    expect(drawn(result, "cash").slice(0, 5)).toEqual([0, 0, 0, 0, 0])
+    // $30,000 a year kept for five years, and nothing lost along the way.
+    const end = result.timeline.at(-1)
+    expect((end?.accessibleBalance ?? 0) + (end?.lockedBalance ?? 0)).toBeCloseTo(2_000_000_00 - 11 * 20_000_00)
+  })
+
+  it("are worked out again each year under the RMD method", () => {
+    expect(drawn(run([ira({ seppMethod: "rmd" }), cash], 80_000_00), "ira").slice(0, 3)).toEqual([50000, 47500, 45125])
+  })
+
+  it("don't start before retirement, or at all once the account is open anyway", () => {
+    expect(drawn(run([ira(), cash], 80_000_00, 56), "ira")[0]).toBe(50000)
+    expect(toBridgeAccounts([ira()], new Map(), new Map(), 60, table)[0]).toMatchObject({ sepp: null, accessAge: 59 })
+    expect(toBridgeAccounts([ira({ ruleOf55SeparationAge: 55, seppStartAge: 56 })], new Map(), new Map(), 55, table)[0]).toMatchObject({ sepp: null, accessAge: 55 })
+    expect(toBridgeAccounts([ira()], new Map(), new Map(), 54, null)[0]).toMatchObject({ sepp: null, accessAge: 59 })
+  })
+
+  it("count toward an income ceiling before any optional withdrawal", () => {
+    const other = account({ id: "other", category: "retirement-tax-deferred", type: "inherited-ira", taxTreatment: "tax-deferred", customReturnMean: 0, customWithdrawalTaxRate: 0 })
+    const accounts = toBridgeAccounts([ira(), other, cash], new Map([["ira", 1_000_000_00], ["other", 1_000_000_00], ["cash", 1_000_000_00]]), new Map(), 54, table)
+    const [first] = simulateBridge(accounts, 54, 54, 56, 100_000_00, 0, [], () => 70_000_00).timeline
+    expect(first?.withdrawalsByAccountId).toMatchObject({ ira: 50_000_00, other: 20_000_00, cash: 30_000_00 })
+  })
+
+  it("add up to the share of the account Monte Carlo opens for them", () => {
+    const [bridge] = toBridgeAccounts([ira()], new Map([["ira", 1_000_000_00]]), new Map(), 54, table)
+    expect(seppShareOf(bridge as BridgeAccount)).toBeCloseTo(0.25) // five payments of 1/20
+  })
+})
+
+describe("holding gains under an income ceiling", () => {
+  const brokerage = bridgeAccount({ id: "stock", balance: 1000_00, costBasis: 500_00, withdrawalOrder: 1 })
+  const roth = (balance: number) => bridgeAccount({ id: "roth", balance, withdrawalOrder: 2 })
+  const firstYear = (accounts: BridgeAccount[]) => simulateBridge(accounts, 60, 60, 61, 300_00, 0, [], (_, gains) => Math.max(0, 100_00 - gains), undefined, undefined, undefined, () => 100_00).timeline[0]
+
+  it("switches to money with no gain once the ceiling is reached, whatever the order says", () => {
+    const year = firstYear([brokerage, roth(1000_00)])
+    expect(year?.withdrawalsByAccountId?.stock).toBeCloseTo(200_00)
+    expect(year?.withdrawalsByAccountId?.roth).toBeCloseTo(100_00)
+    expect(year?.realizedGains).toBeCloseTo(100_00)
+  })
+
+  it("goes past it only when there's nothing else left", () => {
+    const year = firstYear([brokerage, roth(40_00)])
+    expect(year?.withdrawalsByAccountId?.roth).toBeCloseTo(40_00)
+    expect(year?.withdrawalsByAccountId?.stock).toBeCloseTo(260_00)
   })
 })
 

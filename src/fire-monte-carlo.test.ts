@@ -180,3 +180,15 @@ describe("cost basis", () => {
     expect(run([{ ...a1, costBasis: null }])).toBeCloseTo(1_000_000_00 - (10 * 50_000_00) / (1 - 0.15), -2)
   })
 })
+
+describe("72(t) payments", () => {
+  it("fund a plan the payments cover, and don't fund one that would need more", () => {
+    const table = { tableRevisionYear: 2022, source: "test", factorByAge: [20] } // $1,000,000 pays $50,000 at 0%
+    const ira = account({ id: "ira", type: "traditional-ira", category: "retirement-tax-deferred", taxTreatment: "tax-deferred", accessAge: 59, allocationPreset: "cash", customReturnMean: 0, customReturnStdDev: 0, customWithdrawalTaxRate: 0, seppMethod: "amortization", seppStartAge: 54, seppInterestRate: 0 })
+    const successAt = (spend: number, accounts = [ira]) =>
+      runRetirementMonteCarlo(accounts, new Map([["ira", 1_000_000_00]]), 54, 54, 65, spend, { ...MONTE_CARLO_ASSUMPTIONS, inflationMean: null, simulationCount: 10 }, [], [], table).successRate
+    expect(successAt(49_000_00)).toBe(1)
+    expect(successAt(70_000_00)).toBe(0)
+    expect(successAt(49_000_00, [{ ...ira, seppMethod: null }])).toBe(0)
+  })
+})

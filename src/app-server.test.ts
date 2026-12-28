@@ -1700,21 +1700,10 @@ describe("GET /api/retirement/suggestions", () => {
     expect(res.status).toBe(200)
     const body = await readJson<SuggestionsResult>(res)
     expect(body.targetRetirementAge).toBe(55)
-    // A traditional-401k independently qualifies for both mechanisms (Rule of 55 AND SEPP are not
-    // mutually exclusive -- see effectiveAccessAge's own doc comment), and unlocking the account
-    // either way helps here, so both are suggested. No IRS life-expectancy table is loaded in this
-    // test, so the SEPP suggestion's own amounts come back null (absent, not an error).
+    // Not a 72(t) election too: its payments can't be worked out without the IRS life-expectancy
+    // table, which isn't loaded here.
     expect(body.suggestions).toEqual([
       { kind: "rule-of-55", accountId: "401k", accountName: "Fidelity 401k" },
-      {
-        kind: "sepp",
-        accountId: "401k",
-        accountName: "Fidelity 401k",
-        methodOptions: [
-          { method: "rmd", annualAmount: null },
-          { method: "amortization", annualAmount: null },
-        ],
-      },
     ])
   })
 
@@ -1728,24 +1717,12 @@ describe("GET /api/retirement/suggestions", () => {
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
     // A separation age is already set -- 57, worse than the 55 this route would otherwise suggest,
     // so this also confirms the route doesn't try to suggest IMPROVING an existing election, only
-    // ever electing one that isn't set at all (see generateSuggestions' own gate). SEPP is a
-    // separate, independent election (still unset), and DOES still get suggested since electing it
-    // would unlock the account even earlier (55) than the existing Rule of 55 setting (57) does.
+    // ever electing one that isn't set at all (see generateSuggestions' own gate).
     await fetch(`${url}api/retirement/accounts/401k`, { method: "PATCH", body: JSON.stringify({ type: "traditional-401k", ruleOf55SeparationAge: 57 }) })
 
     const res = await fetch(`${url}api/retirement/suggestions`)
     const body = await readJson<SuggestionsResult>(res)
-    expect(body.suggestions).toEqual([
-      {
-        kind: "sepp",
-        accountId: "401k",
-        accountName: "Fidelity 401k",
-        methodOptions: [
-          { method: "rmd", annualAmount: null },
-          { method: "amortization", annualAmount: null },
-        ],
-      },
-    ])
+    expect(body.suggestions).toEqual([])
   })
 
   it("does not suggest Rule of 55 for an account type that isn't eligible for it", async () => {
@@ -1789,7 +1766,7 @@ describe("GET /api/retirement/suggestions", () => {
     const url = await boot({
       accounts: [{ id: "ira", name: "Vanguard IRA", offbudget: true, closed: false }],
       categoryGroups: categoryGroupsFixture,
-      transactionsByAccount: { ira: [{ amount: 100_000_000, transfer_id: null }] }, // $1,000,000
+      transactionsByAccount: { ira: [{ amount: 300_000_000, transfer_id: null }] }, // $3,000,000
       monthCategories: monthCategoriesFixture,
     })
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
@@ -1797,7 +1774,7 @@ describe("GET /api/retirement/suggestions", () => {
 
     const res = await fetch(`${url}api/retirement/suggestions`)
     const body = await readJson<SuggestionsResult>(res)
-    // $1,000,000 / 36.2 = $27,624.31 -- both methods land on the same figure here since no
+    // Enough to cover $48,000 of spending after tax. $3,000,000 / 36.2 = $82,872.93 -- both methods land on the same figure here since no
     // seppInterestRate is set (amortization's rate defaults to 0, collapsing to the same plain
     // division as RMD).
     expect(body.suggestions).toEqual([
@@ -1806,8 +1783,8 @@ describe("GET /api/retirement/suggestions", () => {
         accountId: "ira",
         accountName: "Vanguard IRA",
         methodOptions: [
-          { method: "rmd", annualAmount: 2762431 },
-          { method: "amortization", annualAmount: 2762431 },
+          { method: "rmd", annualAmount: 8287293 },
+          { method: "amortization", annualAmount: 8287293 },
         ],
       },
     ])
@@ -1847,6 +1824,20 @@ describe("GET /api/retirement/suggestions", () => {
     expect(body.suggestions).toEqual([])
   })
 
+  it("doesn't suggest a SEPP election whose payments are too small to help", async () => {
+    writeFileSync(irsLifeExpectancyPath, JSON.stringify({ tableRevisionYear: 2022, source: "test", factorByAge: [36.2] }))
+    const url = await boot({
+      accounts: [{ id: "ira", name: "Vanguard IRA", offbudget: true, closed: false }],
+      categoryGroups: categoryGroupsFixture,
+      transactionsByAccount: { ira: [{ amount: 100_000_000, transfer_id: null }] }, // $1,000,000 pays $27,624 against $48,000 of spending
+      monthCategories: monthCategoriesFixture,
+    })
+    await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
+    await fetch(`${url}api/retirement/accounts/ira`, { method: "PATCH", body: JSON.stringify({ type: "traditional-ira" }) })
+    const body = await readJson<SuggestionsResult>(await fetch(`${url}api/retirement/suggestions`))
+    expect(body.suggestions).toEqual([])
+  })
+
   it("targets only the lowest of multiple configured retirement ages", async () => {
     const url = await boot({
       accounts: [{ id: "401k", name: "Fidelity 401k", offbudget: true, closed: false }],
@@ -1860,18 +1851,8 @@ describe("GET /api/retirement/suggestions", () => {
     const res = await fetch(`${url}api/retirement/suggestions`)
     const body = await readJson<SuggestionsResult>(res)
     expect(body.targetRetirementAge).toBe(55)
-    // Same independent-eligibility reasoning as the first test in this block above.
     expect(body.suggestions).toEqual([
       { kind: "rule-of-55", accountId: "401k", accountName: "Fidelity 401k" },
-      {
-        kind: "sepp",
-        accountId: "401k",
-        accountName: "Fidelity 401k",
-        methodOptions: [
-          { method: "rmd", annualAmount: null },
-          { method: "amortization", annualAmount: null },
-        ],
-      },
     ])
   })
 })

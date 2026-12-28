@@ -760,9 +760,18 @@ ladder** (staggered Traditional→Roth conversions, each with its own 5-year
 clock) hits the same "one account, one access age" wall as basis
 withdrawal above, N times over, plus real open questions about sizing each
 rung — a bigger lift than the basis case, not attempted yet.
+
 **SEPP/72(t)** (substantially equal periodic payments) is a fixed
-IRS-formula payment schedule, not an age threshold — there's no honest way
-to represent it here, so it's left out rather than approximated.
+IRS-formula payment schedule, not an age threshold. An account that elects
+it pays out its scheduled amount every year from its start age (or
+retirement, if later) until the later of five years or its normal access
+age, needed or not; the rest of it stays locked until then. In Bridge,
+anything left over is kept for the next year, and the payments count toward
+MAGI ahead of any optional withdrawal. Monte Carlo's engine can only open a
+whole pot at an age, so there the account is split in two: what the payments
+will add up to opens at the start, and the rest opens when they end. A run
+can spend that first part faster than the schedule would pay it, but never
+more in total.
 
 **Migrating an older `config.json`**: an account with no type yet (from
 before this existed) gets one guessed from its old category and real name

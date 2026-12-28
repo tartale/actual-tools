@@ -50,7 +50,7 @@ function mockActualFetch() {
     if (/\/accounts$/.test(u.pathname)) return jsonResponse({ data: ACCOUNTS })
     if (/\/categorygroups$/.test(u.pathname)) return jsonResponse({ data: [{ id: "g1", name: "Group", is_income: false, hidden: false, categories: [CATEGORY] }] })
     const txMatch = /\/accounts\/([^/]+)\/transactions/.exec(u.pathname)
-    if (txMatch) return jsonResponse({ data: txMatch[1] === "401k" ? [{ amount: 100_000_00, transfer_id: null }] : [] })
+    if (txMatch) return jsonResponse({ data: txMatch[1] === "401k" ? [{ amount: 3_000_000_00, transfer_id: null }] : [] /* large enough that its 72(t) payments cover the spending */ })
     if (/\/months\/[^/]+\/categories$/.test(u.pathname)) return jsonResponse({ data: [CATEGORY] })
     if (init?.method === "PATCH") return jsonResponse({})
     return jsonResponse({ data: [] })
@@ -84,7 +84,7 @@ async function openRetirementPage(): Promise<{ page: Page; errors: string[] }> {
     configPath: join(dir, "config.json"),
     irsLimitsPath: join(dir, "irs-limits.json"),
     federalTaxBracketsPath: join(dir, "federal-tax-brackets.json"),
-    irsLifeExpectancyPath: join(dir, "irs-life-expectancy.json"),
+    irsLifeExpectancyPath: fileURLToPath(new URL("../../irs-life-expectancy.json", import.meta.url)),
     federalPovertyGuidelinesPath: join(dir, "federal-poverty-guidelines.json"),
     uiDir: UI_DIR,
   })

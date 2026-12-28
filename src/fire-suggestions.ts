@@ -8,15 +8,9 @@ import { SEPP_METHODS, seppAmount } from "./fire-sepp.ts"
 import type { SeppMethod } from "./fire-sepp.ts"
 import type { IrsLifeExpectancyTable } from "./irs-life-expectancy.ts"
 
-// One candidate SEPP method's own informational annual distribution, for the suggestion modal's
-// pros/cons text -- purely informational. This app's own simulation (effectiveAccessAge in
-// fire-dashboard.ts) only ever uses seppStartAge to decide when an account unlocks; the computed
-// distribution amount (and so which method is picked) has no effect on the simulated Bridge/Monte
-// Carlo outcome at all, since simulateBridge's own withdrawal allocation is need-driven, not
-// pinned to a fixed SEPP schedule. Real IRS rules DO care which method you commit to (a real
-// election is a single, unmodifiable choice for 5 years or until 59.5, whichever is later), so
-// this is still worth showing -- just not something a "which one performs better" simulation can
-// answer, because in this app's model neither one performs any differently than the other.
+// One candidate SEPP method's annual distribution, for the suggestion modal's pros/cons text. Which
+// method to commit to is a real, single choice (unmodifiable for 5 years or until 59.5, whichever is
+// later), so both are shown.
 export interface SeppMethodOption {
   method: SeppMethod
   // Null when the IRS life-expectancy table isn't loaded -- annualAmount just isn't shown then,
@@ -110,13 +104,13 @@ export async function generateSuggestions(
     // Roth (already has its own, different early-access rules for contributions) or a taxable
     // account (no early-withdrawal penalty concept applies there to begin with).
     if (account.taxTreatment === "tax-deferred" && account.seppMethod == null) {
-      // Method choice doesn't change the simulated result (see this module's own top-of-file doc
-      // comment) -- "amortization" here is an arbitrary valid choice to test with, not a
-      // recommendation; the actual candidate methods shown to the user are computed separately
-      // below, once an improvement is confirmed.
-      const modified = accounts.map((a) => (a.id === account.id ? { ...a, seppMethod: "amortization" as const, seppStartAge: targetRetirementAge } : a))
-      const candidate = await checkDashboard(actualConfig, dataSource, modified, scenarioOptions)
-      if (isImprovement(baseline, candidate)) {
+      // The two methods pay different amounts, so either one helping is enough.
+      let helps = false
+      for (const method of SEPP_METHODS) {
+        const modified = accounts.map((a) => (a.id === account.id ? { ...a, seppMethod: method, seppStartAge: targetRetirementAge } : a))
+        helps ||= isImprovement(baseline, await checkDashboard(actualConfig, dataSource, modified, scenarioOptions))
+      }
+      if (helps) {
         const balance = await dataSource.fetchAccountBalance(account.id)
         const methodOptions: SeppMethodOption[] = SEPP_METHODS.map((method) => ({
           method,

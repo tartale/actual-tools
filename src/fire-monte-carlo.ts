@@ -8,7 +8,8 @@
 import { buildMonteCarloWidget } from "./fire-dashboard.ts"
 import type { MonteCarloAssumptions, RetirementIncomeStream } from "./fire-dashboard.ts"
 import type { ClassifiedAccount, ExpenseAdjustment } from "./fire-accounts.ts"
-import { projectedGainShare, toBridgeAccounts } from "./fire-analysis.ts"
+import { projectedGainShare, seppShareOf, toBridgeAccounts } from "./fire-analysis.ts"
+import type { IrsLifeExpectancyTable } from "./irs-life-expectancy.ts"
 import { getMonteCarloHorizonYears, monteCarloConfigFromMeta, runMonteCarloSimulation } from "./vendor/monte-carlo/monte-carlo-engine.ts"
 import type { MonteCarloResult } from "./vendor/monte-carlo/monte-carlo-engine.ts"
 
@@ -45,6 +46,7 @@ export function runRetirementMonteCarlo(
   assumptions: MonteCarloAssumptions,
   incomeStreams: readonly RetirementIncomeStream[] = [],
   expenseAdjustments: readonly ExpenseAdjustment[] = [],
+  irsLifeExpectancy: IrsLifeExpectancyTable | null = null,
 ): MonteCarloSummary {
   const widget = buildMonteCarloWidget(0, 0, accounts, currentAge, retirementAge, targetAge, annualSpendCents, assumptions, undefined, incomeStreams, expenseAdjustments)
   // buildMonteCarloWidget always returns a real meta object; the | null in ExportImportDashboardWidget
@@ -54,13 +56,38 @@ export function runRetirementMonteCarlo(
   // takes one fixed rate per pot, so this uses the gain share expected at retirement, where Bridge
   // works it out afresh each year.
   const annualContributions = new Map(accounts.map((account) => [account.id, (account.monthlyContribution ?? 0) * 12]))
-  const gainShareById = new Map(toBridgeAccounts(accounts, balances, annualContributions, retirementAge).map((account) => [account.id, projectedGainShare(account, currentAge, retirementAge)]))
+  const bridgeAccounts = toBridgeAccounts(accounts, balances, annualContributions, retirementAge, irsLifeExpectancy)
+  const gainShareById = new Map(bridgeAccounts.map((account) => [account.id, projectedGainShare(account, currentAge, retirementAge)]))
   const pots = meta?.pots?.map((pot) => ({
     ...pot,
     startingBalance: pot.accountId != null ? (balances.get(pot.accountId) ?? 0) : pot.startingBalance,
     withdrawalTaxRate: (pot.withdrawalTaxRate ?? 0) * (pot.accountId != null ? (gainShareById.get(pot.accountId) ?? 1) : 1),
   }))
-  const config = monteCarloConfigFromMeta(pots ? { ...meta, pots } : meta)
+  // The engine opens a whole pot at an age, with no way to say "this much a year". So an account
+  // under a 72(t) election becomes two pots: what its payments will add up to, open from the first
+  // one, and the rest, locked until they end. A run can spend the first pot faster than the schedule
+  // would pay it, but never more than it in total. Contributions divide the same way.
+  const seppByPotId = new Map(bridgeAccounts.flatMap((account) => (account.sepp != null ? [[account.id.replace(/-growth$/, ""), { schedule: account.sepp, share: seppShareOf(account) }] as const] : [])))
+  const openPotId = (potId: string): string => `${potId}-sepp`
+  const splitPots = pots?.flatMap((pot) => {
+    const sepp = seppByPotId.get(pot.accountId ?? "")
+    if (sepp == null) return [pot]
+    const balance = pot.startingBalance ?? 0
+    return [
+      { ...pot, id: openPotId(pot.id), startingBalance: balance * sepp.share, accessAge: sepp.schedule.startAge },
+      { ...pot, startingBalance: balance * (1 - sepp.share), accessAge: sepp.schedule.endAge },
+    ]
+  })
+  const contributions = meta?.contributions?.flatMap((contribution) => {
+    const sepp = seppByPotId.get(contribution.potId ?? "")
+    if (sepp == null) return [contribution]
+    const annualAmount = contribution.annualAmount ?? 0
+    return [
+      { ...contribution, id: `${contribution.id}-sepp`, potId: openPotId(contribution.potId ?? ""), annualAmount: annualAmount * sepp.share },
+      { ...contribution, annualAmount: annualAmount * (1 - sepp.share) },
+    ]
+  })
+  const config = monteCarloConfigFromMeta(splitPots ? { ...meta, pots: splitPots, contributions } : meta)
   const result = runMonteCarloSimulation({
     ...config,
     horizonYears: getMonteCarloHorizonYears({ currentAge, targetAge }),
