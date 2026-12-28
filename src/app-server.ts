@@ -28,6 +28,7 @@ import {
   EXPENSE_PROJECTION_TYPES,
   MONTE_CARLO_WITHDRAWAL_STRATEGIES,
   classifyAccounts,
+  costBasisOf,
   classifyByHeuristic,
   contributionLimitLines,
   employerContributionSummary,
@@ -215,7 +216,10 @@ interface AccountState {
   mortgagePayoffAge: number | null
   // roth-ira only; null means "not entered." See ClassifiedAccount's doc comment.
   rothBasis: number | null
+  // See ClassifiedAccount's doc comment. costBasisAmount is whichever was entered, in cents.
   costBasis: number | null
+  costBasisRate: number | null
+  costBasisAmount: number | null
   // Position in the "drain pots in order" withdrawal strategy; null means unset. See
   // ClassifiedAccount's doc comment. The client only offers drag-to-reorder while the plan's
   // withdrawal strategy is "sequential" -- reordering has no effect on any other strategy.
@@ -400,6 +404,8 @@ async function buildStateFromConfig(
       mortgagePayoffAge,
       rothBasis: account.rothBasis,
       costBasis: account.costBasis,
+      costBasisRate: account.costBasisRate,
+      costBasisAmount: costBasisOf(account, balanceById.get(account.id) ?? 0),
       withdrawalOrder: account.withdrawalOrder,
     }
   })
@@ -711,8 +717,14 @@ function applyAccountPatch(
       throw new Error(`${label} must be a positive number or null.`)
     }
   }
-  // Setting one replaces the other. 0 is a real choice here (never increase), not "clear".
-  for (const [field, other] of [["contributionIncreaseRate", "contributionIncreaseAmount"], ["contributionIncreaseAmount", "contributionIncreaseRate"]] as const) {
+  // Setting one of a pair replaces the other. 0 is a real choice here (never increase, all gain),
+  // not "clear".
+  for (const [field, other] of [
+    ["contributionIncreaseRate", "contributionIncreaseAmount"],
+    ["contributionIncreaseAmount", "contributionIncreaseRate"],
+    ["costBasis", "costBasisRate"],
+    ["costBasisRate", "costBasis"],
+  ] as const) {
     if (typeof patch[field] === "number") {
       delete next[other]
     }
@@ -726,7 +738,6 @@ function applyAccountPatch(
   applyPositiveOrNull("mortgageBalanceAsOf", "mortgageBalanceAsOf", "allow")
   applyPositiveOrNull("mortgageExtraPrincipal", "mortgageExtraPrincipal")
   applyPositiveOrNull("rothBasis", "rothBasis")
-  applyPositiveOrNull("costBasis", "costBasis", "allow")
 
   if ("mortgageInterestRate" in patch) {
     const value = patch.mortgageInterestRate
