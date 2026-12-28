@@ -52,14 +52,16 @@ irrelevant -- see below for the current network shape, which doesn't have this p
 Kept only for historical reasoning in case a default-bridge sandbox is ever used again.
 
 **Current network: macvlan/ipvlan via UniFi DHCP (as of 2026-12-21)**: the sandbox now runs on a
-custom docker network ("Claude") that gets a real, directly-routable LAN IP from the UniFi
-gateway's DHCP (observed stable at `10.0.6.18` across restarts -- likely a MAC-based reservation),
-not docker's default bridge. This has no hairpin-NAT limitation -- `tartalenas.local` resolves via
+custom docker network ("Claude") with its own routable LAN IP. Docker assigns that IP itself, not
+UniFi, so it is pinned with `--ip 10.0.6.19` in `CS_DOCKER_FLAGS` (`.envrc-cs`, on the host). Before
+it was pinned, a restart on 2026-12-28 moved it from `.18` to `.19` and the proxy returned 502
+until it was repointed. If the proxy 502s while `service status` is up, compare `hostname -I` with
+the proxy's destination first. It is not docker's default bridge. This has no hairpin-NAT limitation -- `tartalenas.local` resolves via
 plain DNS straight to `10.0.1.3` and connects fine, no `/etc/hosts` override needed or present.
 
 This did introduce two new things to get right, both hit and fixed the same day:
 - **The NAS's reverse proxy (`runway.tartalenas.local` → DSM) must point its upstream at this
-  container's real IP (`10.0.6.18:4276`/`:4277`), not `localhost:4276`.** `localhost` only ever
+  container's real IP (`10.0.6.19:4276`/`:4277`), not `localhost:4276`.** `localhost` only ever
   worked because the old bridge-mode container was reachable via the NAS's own loopback through
   docker's port-publishing NAT; macvlan has no such host-side port mapping at all, so `localhost`
   on the NAS now hits nothing. Symptom was `502` (immediate refusal, nothing listening).

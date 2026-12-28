@@ -42,7 +42,6 @@ interface FetchFixture {
   categoryGroups?: unknown[]
   transactionsByAccount?: Record<string, { amount: number; transfer_id: string | null }[]>
   monthCategories?: unknown[]
-  dashboardRows?: unknown[]
 }
 
 function mockActualFetch(fixture: FetchFixture) {
@@ -56,7 +55,6 @@ function mockActualFetch(fixture: FetchFixture) {
     const txMatch = /\/accounts\/([^/]+)\/transactions/.exec(u.pathname)
     if (txMatch) return jsonResponse({ data: fixture.transactionsByAccount?.[txMatch[1] as string] ?? [] })
     if (/\/months\/[^/]+\/categories$/.test(u.pathname)) return jsonResponse({ data: fixture.monthCategories ?? [] })
-    if (/\/run-query$/.test(u.pathname)) return jsonResponse({ data: fixture.dashboardRows ?? [] })
     if (init?.method === "PATCH" && (/\/months\/[^/]+\/categories\/[^/]+$/.test(u.pathname) || /\/transactions\/[^/]+$/.test(u.pathname))) {
       return jsonResponse({})
     }
@@ -501,7 +499,6 @@ describe("GET /api/retirement/check", () => {
         a1: [{ amount: 5000000, transfer_id: null }], // $50,000
         "401k": [{ amount: 10000000, transfer_id: null }], // $100,000
       },
-      dashboardRows: [],
     })
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
     await fetch(`${url}api/retirement/accounts/a1`, { method: "PATCH", body: JSON.stringify({ type: "brokerage" }) })
@@ -537,7 +534,6 @@ describe("GET /api/retirement/check", () => {
     const url = await boot({
       accounts: [{ id: "roth", name: "E*Trade Roth IRA", offbudget: true, closed: false }],
       transactionsByAccount: { roth: [{ amount: 10000000, transfer_id: null }] }, // $100,000
-      dashboardRows: [],
     })
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
     // effectiveAccessAge changes here too (to null, same as a Rule of 55 boost would produce), but
@@ -555,7 +551,6 @@ describe("GET /api/retirement/check", () => {
     const url = await boot({
       accounts: [{ id: "401k", name: "Fidelity 401k", offbudget: true, closed: false }],
       transactionsByAccount: { "401k": [{ amount: 10000000, transfer_id: null }] }, // $100,000
-      dashboardRows: [],
     })
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
     await fetch(`${url}api/retirement/accounts/401k`, { method: "PATCH", body: JSON.stringify({ type: "traditional-401k", seppMethod: "rmd", seppStartAge: 50 }) })
@@ -581,7 +576,6 @@ describe("GET /api/retirement/check", () => {
     const url = await boot({
       accounts: [{ id: "a1", name: "Brokerage", offbudget: true, closed: false }],
       transactionsByAccount: { a1: [{ amount: 100_000_00, transfer_id: null }] },
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1970-01-01", retirementAges: [65], planToAge: 90, filingStatus: "single" }) })
@@ -603,7 +597,6 @@ describe("GET /api/retirement/check", () => {
       ],
       transactionsByAccount: { "401k": [{ amount: 500_000_00, transfer_id: null }] },
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -2000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     // Retiring at 51, well before a traditional-401k's own default 59 access age -- the whole
@@ -631,7 +624,6 @@ describe("GET /api/retirement/check", () => {
       transactionsByAccount: { cash: [{ amount: 50_000_00, transfer_id: null }], "401k": [{ amount: 500_000_00, transfer_id: null }] },
       // $2,000/mo = $24,000/yr -- comfortably covered by the $50,000 taxable pot alone.
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -2000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     }
     const url = await boot(boot0)
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
@@ -686,7 +678,6 @@ describe("GET /api/retirement/check", () => {
       // $8,000/mo = $96,000/yr -- well within a single year of the $300,000 cash pot alone, but the
       // cash pot only actually covers a little over 3 years cumulatively.
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -8000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -722,7 +713,6 @@ describe("GET /api/retirement/check", () => {
         { id: "g1", name: "Group", is_income: false, hidden: false, categories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1" }] },
       ],
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -2000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -766,7 +756,6 @@ describe("GET /api/retirement/check", () => {
       ],
       transactionsByAccount: { cash: [{ amount: 300_000_00, transfer_id: null }], "401k": [{ amount: 2_000_000_00, transfer_id: null }] },
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -8000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -802,7 +791,6 @@ describe("GET /api/retirement/check", () => {
       transactionsByAccount: { cash: [{ amount: 50_000_00, transfer_id: null }], "401k": [{ amount: 500_000_00, transfer_id: null }] },
       // $2,000/mo = $24,000/yr -- comfortably covered by the $50,000 taxable pot alone.
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -2000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -834,7 +822,6 @@ describe("GET /api/retirement/check", () => {
       // whole shortfall from tax-deferred anyway.
       transactionsByAccount: { "401k": [{ amount: 1_000_000_00, transfer_id: null }] },
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -5000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -895,7 +882,6 @@ describe("GET /api/retirement/check", () => {
       // touches tax-deferred at all -- without the floor, MAGI would stay $0.00 the entire time.
       transactionsByAccount: { cash: [{ amount: 300_000_00, transfer_id: null }], "401k": [{ amount: 500_000_00, transfer_id: null }], roth: [{ amount: 0, transfer_id: null }] },
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -2000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -943,7 +929,6 @@ describe("GET /api/retirement/check", () => {
         roth: [{ amount: 0, transfer_id: null }],
       },
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -2000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -973,7 +958,6 @@ describe("GET /api/retirement/check", () => {
       // tax-deferred, so the whole withdrawal counts, comfortably clearing 400% of a household-of-1
       // FPL ($62,600).
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -10000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -1005,7 +989,6 @@ describe("GET /api/retirement/check", () => {
       ],
       transactionsByAccount: { ira: [{ amount: 500_000_00, transfer_id: null }] },
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -10000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     // No FEDERAL_TAX_BRACKETS_FIXTURE/FEDERAL_POVERTY_GUIDELINES_FIXTURE written this time.
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1970-01-01", retirementAges: [65], planToAge: 90 }) })
@@ -1026,7 +1009,6 @@ describe("GET /api/retirement/check", () => {
       transactionsByAccount: { ira: [{ amount: 500_000_00, transfer_id: null }] },
       // $1,000/mo = $12,000/yr, well under 400% of even a household-of-1 FPL.
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -1000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -1058,7 +1040,6 @@ describe("GET /api/retirement/check", () => {
       // static (non-inflated) guideline this was compared against made the ratio drift upward by
       // nominal inflation alone, crossing 400% around age 72 despite nothing real having changed.
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -2600_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -1084,7 +1065,6 @@ describe("GET /api/retirement/check", () => {
       // (magiInputsAt's own withdrawal-based MAGI never crosses here).
       transactionsByAccount: { ira: [{ amount: 200_000_00, transfer_id: null }] },
       monthCategories: [{ id: "cat-a", name: "Rent", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -2000_00, balance: 0, carryover: false }],
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -1124,7 +1104,6 @@ describe("GET /api/retirement/check", () => {
     const url = await boot({
       accounts: [{ id: "a1", name: "Brokerage", offbudget: true, closed: false }],
       transactionsByAccount: { a1: [{ amount: 100_000_00, transfer_id: null }] },
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     writeFileSync(federalPovertyGuidelinesPath, JSON.stringify(FEDERAL_POVERTY_GUIDELINES_FIXTURE))
@@ -1141,7 +1120,6 @@ describe("GET /api/retirement/check", () => {
     const url = await boot({
       accounts: [{ id: "a1", name: "Brokerage", offbudget: true, closed: false }],
       transactionsByAccount: { a1: [{ amount: 100_000_00, transfer_id: null }] },
-      dashboardRows: [],
     })
     writeFileSync(federalTaxBracketsPath, JSON.stringify(FEDERAL_TAX_BRACKETS_FIXTURE))
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1970-01-01", retirementAges: [65], planToAge: 90 }) })
@@ -1158,7 +1136,6 @@ describe("GET /api/retirement/check", () => {
     const url = await boot({
       accounts: [{ id: "a1", name: "Brokerage", offbudget: true, closed: false }],
       transactionsByAccount: { a1: [{ amount: 100_000_00, transfer_id: null }] },
-      dashboardRows: [],
     })
     // No writeFileSync for federalTaxBracketsPath here -- loadFederalTaxBrackets sees a missing file.
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1970-01-01", retirementAges: [65], planToAge: 90, filingStatus: "single" }) })
@@ -1175,7 +1152,6 @@ describe("GET /api/retirement/check", () => {
     const url = await boot({
       accounts: [{ id: "a1", name: "Brokerage", offbudget: true, closed: false }],
       transactionsByAccount: { a1: [{ amount: 100_000_00, transfer_id: null }] },
-      dashboardRows: [],
     })
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1965-01-01", retirementAges: [61, 65], planToAge: 90 }) })
     await fetch(`${url}api/retirement/accounts/a1`, { method: "PATCH", body: JSON.stringify({ type: "brokerage", allocationPreset: "equity-80" }) })
@@ -1196,7 +1172,7 @@ describe("GET /api/retirement/check", () => {
     expect(body.monteCarloFindings[1]?.title).toContain("age 65")
   })
 
-  it("prefers the Plan section's own expense-category selection over the live crossover widget's, on Check too", async () => {
+  it("uses the Plan section's own expense-category selection on Check", async () => {
     const url = await boot({
       accounts: [{ id: "a1", name: "Brokerage", offbudget: true, closed: false }],
       categoryGroups: [
@@ -1216,19 +1192,6 @@ describe("GET /api/retirement/check", () => {
         { id: "cat-a", name: "Groceries", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -10000, balance: 0, carryover: false },
         { id: "cat-b", name: "Once-a-year trip", is_income: false, hidden: false, group_id: "g1", budgeted: 0, spent: -100000, balance: 0, carryover: false },
       ],
-      dashboardRows: [
-        {
-          id: "page1",
-          name: "FIRE",
-          dashboard_page_id: "page1",
-          type: "crossover-card",
-          x: 0,
-          y: 2,
-          width: 12,
-          height: 4,
-          meta: { name: "FIRE Crossover", expenseCategoryIds: ["cat-a"], incomeAccountIds: [] },
-        },
-      ],
     })
     await fetch(`${url}api/retirement/plan`, {
       method: "PATCH",
@@ -1239,7 +1202,7 @@ describe("GET /api/retirement/check", () => {
     const res = await fetch(`${url}api/retirement/check`)
     expect(res.status).toBe(200)
     const body = await readJson<CheckResult>(res)
-    expect(body.annualSpend).toBe(1200000) // 100000 x 12 -- cat-b, not the live widget's cat-a
+    expect(body.annualSpend).toBe(1200000) // 100000 x 12 -- cat-b only, not cat-a
     expect(body.spendBasis).toContain("Plan section selection")
   })
 })
@@ -1657,7 +1620,6 @@ describe("GET /api/retirement/suggestions", () => {
       categoryGroups: categoryGroupsFixture,
       transactionsByAccount: { "401k": [{ amount: 100_000_00, transfer_id: null }] }, // $100,000
       monthCategories: monthCategoriesFixture,
-      dashboardRows: [],
     })
     // Retiring at 55 -- the 401k's own default access age (59) locks the entire portfolio until
     // then, so the bridge runs dry immediately at retirement unless Rule of 55 unlocks it early.
@@ -1692,7 +1654,6 @@ describe("GET /api/retirement/suggestions", () => {
       categoryGroups: categoryGroupsFixture,
       transactionsByAccount: { "401k": [{ amount: 100_000_00, transfer_id: null }] },
       monthCategories: monthCategoriesFixture,
-      dashboardRows: [],
     })
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
     // A separation age is already set -- 57, worse than the 55 this route would otherwise suggest,
@@ -1723,7 +1684,6 @@ describe("GET /api/retirement/suggestions", () => {
       categoryGroups: categoryGroupsFixture,
       transactionsByAccount: { ira: [{ amount: 100_000_00, transfer_id: null }] },
       monthCategories: monthCategoriesFixture,
-      dashboardRows: [],
     })
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
     // traditional-ira is tax-deferred (so still SEPP-eligible below) but not Rule of 55-eligible --
@@ -1741,7 +1701,6 @@ describe("GET /api/retirement/suggestions", () => {
       categoryGroups: categoryGroupsFixture,
       transactionsByAccount: { ira: [{ amount: 100_000_00, transfer_id: null }] },
       monthCategories: monthCategoriesFixture,
-      dashboardRows: [],
     })
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
     // A SEPP election is already made -- start age 58, worse than the 55 this route would otherwise
@@ -1762,7 +1721,6 @@ describe("GET /api/retirement/suggestions", () => {
       categoryGroups: categoryGroupsFixture,
       transactionsByAccount: { ira: [{ amount: 100_000_000, transfer_id: null }] }, // $1,000,000
       monthCategories: monthCategoriesFixture,
-      dashboardRows: [],
     })
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
     await fetch(`${url}api/retirement/accounts/ira`, { method: "PATCH", body: JSON.stringify({ type: "traditional-ira" }) })
@@ -1791,7 +1749,6 @@ describe("GET /api/retirement/suggestions", () => {
       categoryGroups: categoryGroupsFixture,
       transactionsByAccount: { inh: [{ amount: 100_000_00, transfer_id: null }] },
       monthCategories: monthCategoriesFixture,
-      dashboardRows: [],
     })
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
     // An inherited IRA has no accessAge at all (unconditionally accessible) -- neither mechanism has
@@ -1809,7 +1766,6 @@ describe("GET /api/retirement/suggestions", () => {
       categoryGroups: categoryGroupsFixture,
       transactionsByAccount: { "401k": [{ amount: 100_000_00, transfer_id: null }] },
       monthCategories: monthCategoriesFixture,
-      dashboardRows: [],
     })
     // Retiring at 60 -- past the 401k's own default access age (59) already, so there's no locked
     // period left for either mechanism to improve on.
@@ -1827,7 +1783,6 @@ describe("GET /api/retirement/suggestions", () => {
       categoryGroups: categoryGroupsFixture,
       transactionsByAccount: { "401k": [{ amount: 100_000_00, transfer_id: null }] },
       monthCategories: monthCategoriesFixture,
-      dashboardRows: [],
     })
     await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55, 65], planToAge: 90 }) })
     await fetch(`${url}api/retirement/accounts/401k`, { method: "PATCH", body: JSON.stringify({ type: "traditional-401k" }) })

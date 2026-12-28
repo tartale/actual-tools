@@ -89,7 +89,6 @@ function mockActualFetch() {
     if (/\/accounts\/[^/]+\/transactions/.test(u.pathname)) return jsonResponse({ data: [] })
     const monthMatch = /\/months\/([^/]+)\/categories$/.exec(u.pathname)
     if (monthMatch) return jsonResponse({ data: monthCategoriesFor(monthMatch[1] as string) })
-    if (/\/run-query$/.test(u.pathname)) return jsonResponse({ data: [] })
     return jsonResponse({})
   })
 }

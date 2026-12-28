@@ -52,7 +52,6 @@ function mockActualFetch() {
     const txMatch = /\/accounts\/([^/]+)\/transactions/.exec(u.pathname)
     if (txMatch) return jsonResponse({ data: txMatch[1] === "401k" ? [{ amount: 100_000_00, transfer_id: null }] : [] })
     if (/\/months\/[^/]+\/categories$/.test(u.pathname)) return jsonResponse({ data: [CATEGORY] })
-    if (/\/run-query$/.test(u.pathname)) return jsonResponse({ data: [] })
     if (init?.method === "PATCH") return jsonResponse({})
     return jsonResponse({ data: [] })
   })

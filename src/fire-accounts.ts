@@ -374,8 +374,7 @@ export interface ClassifiedAccount {
   employerMatchRate: number | null
   employerMatchCapRate: number | null
   // Annual raise rate applied to annualSalary for every future accumulation-phase year in the
-  // bridge/Check projection (see computeEmployerContribution's own per-year call in
-  // toBridgeAccounts/simulateBridge) -- a real employer match grows with salary, not just with
+  // Bridge and Monte Carlo projections (see employerContributionInYear) -- a real employer match grows with salary, not just with
   // plan inflation. Null and 0 behave identically (flat salary, today's behavior), same
   // null-is-the-default convention as every other optional rate here.
   salaryColaRate: number | null
@@ -931,6 +930,18 @@ export function computeEmployerContribution(
   }
   const matchedBase = Math.min(employeeAnnualContribution, Math.round(annualSalary * employerMatchCapRate))
   return Math.round(matchedBase * employerMatchRate)
+}
+
+// Function to work out one future year's employer contribution: the same formula, against a salary
+// grown by salaryColaRate since today. The one place this projection lives, so Bridge and Monte
+// Carlo can't disagree about it. The employee's own contribution stays flat.
+export function employerContributionInYear(
+  account: Pick<ClassifiedAccount, "annualSalary" | "employerMatchRate" | "employerMatchCapRate" | "salaryColaRate">,
+  employeeAnnualContribution: number,
+  yearsFromNow: number,
+): number {
+  const salaryThisYear = account.annualSalary != null ? account.annualSalary * Math.pow(1 + (account.salaryColaRate ?? 0), yearsFromNow) : null
+  return computeEmployerContribution(salaryThisYear, account.employerMatchRate, account.employerMatchCapRate, employeeAnnualContribution)
 }
 
 export interface EmployerContributionSummary {
