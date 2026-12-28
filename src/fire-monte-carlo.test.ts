@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest"
 
 import { runRetirementMonteCarlo } from "./fire-monte-carlo.ts"
 import type { MonteCarloAssumptions } from "./fire-dashboard.ts"
+import { ACCOUNT_TYPES, ACCOUNT_TYPE_TRAITS, isPortfolioCategory } from "./fire-accounts.ts"
 import type { ClassifiedAccount } from "./fire-accounts.ts"
+import { simulateBridge, toBridgeAccounts } from "./fire-analysis.ts"
 
 // Mirrors fire-dashboard.test.ts's own account()/MONTE_CARLO_ASSUMPTIONS fixtures, so a widget this
 // app would export and a simulation this app runs itself are exercised the same way in tests too.
@@ -94,5 +96,24 @@ describe("runRetirementMonteCarlo", () => {
     const result = runRetirementMonteCarlo([a1], new Map([["a1", 1_000_000_00]]), 60, 65, 90, 40_000_00, MONTE_CARLO_ASSUMPTIONS)
     expect(result.percentileBands).toHaveLength(31) // 90 - 60 + 1 (year 0 through year 30)
     expect(result.horizonYears).toBe(30)
+  })
+})
+
+describe("contributions stop at the retirement age", () => {
+  // No growth, inflation or spending, so the ending balance is exactly the starting balance plus
+  // however many years were contributed: ages 60, 61 and 62 for someone retiring at 63.
+  const portfolioTypes = ACCOUNT_TYPES.filter((type) => isPortfolioCategory(ACCOUNT_TYPE_TRAITS[type].category))
+  const expected = 100_000_00 + 3 * 12 * 1_000_00
+
+  it.each(portfolioTypes)("%s, in both Monte Carlo and Bridge", (type) => {
+    const a1 = account({ id: "a1", type, category: ACCOUNT_TYPE_TRAITS[type].category, allocationPreset: "cash", customReturnMean: 0, customReturnStdDev: 0, monthlyContribution: 1_000_00 })
+    const balances = new Map([["a1", 100_000_00]])
+
+    const monteCarlo = runRetirementMonteCarlo([a1], balances, 60, 63, 70, 0, { ...MONTE_CARLO_ASSUMPTIONS, inflationMean: null, simulationCount: 10 })
+    expect(monteCarlo.percentileBands.at(-1)?.p50).toBe(expected)
+
+    const bridge = simulateBridge(toBridgeAccounts([a1], balances, new Map([["a1", 12 * 1_000_00]]), 63), 60, 63, 70, 0, 0)
+    const end = bridge.timeline.at(-1)
+    expect((end?.accessibleBalance ?? 0) + (end?.lockedBalance ?? 0)).toBe(expected)
   })
 })

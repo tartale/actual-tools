@@ -514,21 +514,22 @@ function nextIncomeStreamId(prefix) {
 
 // Renders the "Simulation settings" fields a person can pin (see fire-dashboard.ts's
 // monteCarloAssumptionsWithOverrides) so every retirement-age comparison widget uses the same
-// value -- an empty field means "not entered," not zero.
+// value. A field with no override shows the default the simulation is really using.
 function renderSimSettings() {
   if (!STATE) return
   const d = STATE.dashboard
+  const defaults = STATE.simulationDefaults
   const setIfIdle = (id, value) => {
     const el = document.getElementById(id)
     if (document.activeElement !== el) el.value = value
   }
-  setIfIdle("mcWithdrawalStrategy", d.monteCarloWithdrawalStrategy ?? "")
-  setIfIdle("mcReturnModel", d.monteCarloReturnModel ?? "")
-  setIfIdle("mcTaxModel", d.monteCarloTaxModel ?? "")
-  setIfIdle("mcInflationMean", d.monteCarloInflationMean == null ? "" : Math.round(d.monteCarloInflationMean * 1000) / 10)
-  setIfIdle("mcInflationStdDev", d.monteCarloInflationStdDev == null ? "" : Math.round(d.monteCarloInflationStdDev * 1000) / 10)
-  setIfIdle("mcMinimumWithdrawal", formatMoneyInputValue(d.monteCarloMinimumWithdrawal))
-  setIfIdle("mcSimulationCount", d.monteCarloSimulationCount ?? "")
+  setIfIdle("mcWithdrawalStrategy", d.monteCarloWithdrawalStrategy ?? defaults.withdrawalStrategy)
+  setIfIdle("mcReturnModel", d.monteCarloReturnModel ?? defaults.returnModel)
+  setIfIdle("mcTaxModel", d.monteCarloTaxModel ?? defaults.taxModel)
+  setIfIdle("mcInflationMean", Math.round((d.monteCarloInflationMean ?? defaults.inflationMean) * 1000) / 10)
+  setIfIdle("mcInflationStdDev", Math.round((d.monteCarloInflationStdDev ?? defaults.inflationStdDev) * 1000) / 10)
+  setIfIdle("mcMinimumWithdrawal", formatMoneyInputValue(d.monteCarloMinimumWithdrawal ?? defaults.minimumWithdrawal))
+  setIfIdle("mcSimulationCount", d.monteCarloSimulationCount ?? defaults.simulationCount)
   setIfIdle("expenseProjectionType", d.expenseProjectionType ?? "")
   setIfIdle("crossoverExpenseAdjustment", d.crossoverExpenseAdjustmentFactor == null ? "" : Math.round(d.crossoverExpenseAdjustmentFactor * 100))
   setIfIdle("crossoverSpendHistoryMonths", d.crossoverSpendHistoryMonths ?? "")
@@ -593,7 +594,7 @@ const WR_FIELD_DEFS = [
 function renderWithdrawalRule() {
   const rule = STATE.dashboard.monteCarloWithdrawalRule
   const typeSelect = document.getElementById("mcWithdrawalRuleType")
-  if (document.activeElement !== typeSelect) typeSelect.value = rule?.type ?? ""
+  if (document.activeElement !== typeSelect) typeSelect.value = rule?.type ?? STATE.simulationDefaults.withdrawalRule.type
   Object.values(WR_TYPE_TO_BLOCK_ID).forEach((blockId) => {
     document.getElementById(blockId).hidden = true
   })
@@ -603,8 +604,8 @@ function renderWithdrawalRule() {
   WR_FIELD_DEFS.forEach(({ key, inputId, pct }) => {
     const el = document.getElementById(inputId)
     if (document.activeElement === el) return
-    const value = rule ? rule[key] : undefined
-    el.value = value == null ? "" : pct ? Math.round(value * 1000) / 10 : value
+    const value = rule?.[key] ?? STATE.simulationDefaults.withdrawalRule[key]
+    el.value = pct ? Math.round(value * 1000) / 10 : value
   })
 }
 
@@ -625,7 +626,7 @@ function renderTaxBands() {
       </div>
       <div class="field">
         <label>Rate</label>
-        <div class="input-affix suffix-percent"><input type="number" step="0.1" class="tb-rate" placeholder="not entered" value="${band.rate == null ? "" : Math.round(band.rate * 1000) / 10}"></div>
+        <div class="input-affix suffix-percent"><input type="number" step="0.1" class="tb-rate" placeholder="0" value="${band.rate == null ? "" : Math.round(band.rate * 1000) / 10}"></div>
       </div>
       <button type="button" class="tax-band-remove" title="Remove band" aria-label="Remove band">×</button>
     </div>`,
@@ -3255,13 +3256,13 @@ document.getElementById("accountsList").addEventListener("dragover", (e) => {
 })
 
 document.getElementById("mcWithdrawalStrategy").addEventListener("change", (e) => {
-  runExclusive(() => patchPlan({ monteCarloWithdrawalStrategy: e.target.value === "" ? null : e.target.value }, "savedSimSettings"))
+  runExclusive(() => patchPlan({ monteCarloWithdrawalStrategy: e.target.value }, "savedSimSettings"))
 })
 document.getElementById("mcReturnModel").addEventListener("change", (e) => {
-  runExclusive(() => patchPlan({ monteCarloReturnModel: e.target.value === "" ? null : e.target.value }, "savedSimSettings"))
+  runExclusive(() => patchPlan({ monteCarloReturnModel: e.target.value }, "savedSimSettings"))
 })
 document.getElementById("mcTaxModel").addEventListener("change", (e) => {
-  runExclusive(() => patchPlan({ monteCarloTaxModel: e.target.value === "" ? null : e.target.value }, "savedSimSettings"))
+  runExclusive(() => patchPlan({ monteCarloTaxModel: e.target.value }, "savedSimSettings"))
 })
 document.getElementById("mcInflationMean").addEventListener("change", (e) => {
   const pct = e.target.value === "" ? null : parseFloat(e.target.value)
@@ -3426,10 +3427,6 @@ document.getElementById("expenseCategoriesShowHidden").checked = EXPENSE_CATEGOR
 document.getElementById("expenseCategoriesHideUnchecked").checked = EXPENSE_CATEGORY_VIEW.hideUnchecked
 document.getElementById("mcWithdrawalRuleType").addEventListener("change", (e) => {
   const type = e.target.value
-  if (type === "") {
-    runExclusive(() => patchPlan({ monteCarloWithdrawalRule: null }, "savedSimSettings"))
-    return
-  }
   const current = STATE.dashboard.monteCarloWithdrawalRule ?? {}
   runExclusive(() => patchPlan({ monteCarloWithdrawalRule: { ...current, type } }, "savedSimSettings"))
 })
