@@ -468,7 +468,7 @@ function renderOtherIncomeStreams() {
       </div>
       <div class="field">
         <label>Starts at age</label>
-        <input type="number" min="1" class="oi-start-age" value="${stream.startAge ?? ""}">
+        <input type="number" min="1" class="oi-start-age" value="${escapeHtml(stream.startAge ?? "")}">
       </div>
       <div class="field">
         <label>Monthly amount</label>
@@ -720,11 +720,11 @@ function renderExpenseAdjustments() {
       <div class="ea-row2">
         <div class="field">
           <label>Start age</label>
-          <input type="number" min="1" class="ea-start-age" value="${adjustment.startAge}">
+          <input type="number" min="1" class="ea-start-age" value="${escapeHtml(adjustment.startAge)}">
         </div>
         <div class="field">
           <label>End age</label>
-          <input type="number" min="1" class="ea-end-age" placeholder="none" value="${adjustment.endAge ?? ""}">
+          <input type="number" min="1" class="ea-end-age" placeholder="none" value="${escapeHtml(adjustment.endAge ?? "")}">
         </div>
         <div class="field ea-inflate-field">
           <label class="checkbox-label"><input type="checkbox" class="ea-inflate"${adjustment.inflate ? " checked" : ""}> Grows with inflation</label>
@@ -898,15 +898,15 @@ function renderExpenseCategoryPicker() {
       return `
       <div class="category-picker-group">
         <div class="category-picker-group-head">
-          <button type="button" class="bt-fold-toggle" data-fold-group="${group.id}" aria-expanded="${!folded}">${folded ? "▶" : "▼"}</button>
-          <label class="checkbox-label bt-group-check-label"><input type="checkbox" class="expense-category-group-check" data-group="${group.id}">${escapeHtml(group.name)}</label>
+          <button type="button" class="bt-fold-toggle" data-fold-group="${escapeHtml(group.id)}" aria-expanded="${!folded}">${folded ? "▶" : "▼"}</button>
+          <label class="checkbox-label bt-group-check-label"><input type="checkbox" class="expense-category-group-check" data-group="${escapeHtml(group.id)}">${escapeHtml(group.name)}</label>
           <span class="category-picker-count">${checkedCount}/${group.selectable.length}</span>
         </div>
-        <div class="category-picker-body" data-group-body="${group.id}" ${folded ? "hidden" : ""}>
+        <div class="category-picker-body" data-group-body="${escapeHtml(group.id)}" ${folded ? "hidden" : ""}>
           ${group.displayed
             .map(
               (category) =>
-                `<label class="checkbox-label category-picker-item${category.hidden ? " hidden-category" : ""}"><input type="checkbox" class="expense-category-check" data-category-id="${category.id}" data-group="${group.id}" ${checkedIds.has(category.id) ? "checked" : ""}>${escapeHtml(category.name)}${category.hidden ? hiddenCategoryMark() : ""}</label>`,
+                `<label class="checkbox-label category-picker-item${category.hidden ? " hidden-category" : ""}"><input type="checkbox" class="expense-category-check" data-category-id="${escapeHtml(category.id)}" data-group="${escapeHtml(group.id)}" ${checkedIds.has(category.id) ? "checked" : ""}>${escapeHtml(category.name)}${category.hidden ? hiddenCategoryMark() : ""}</label>`,
             )
             .join("")}
         </div>
@@ -1049,15 +1049,15 @@ function renderAccounts() {
     const allocationLabel = account.allocationPreset != null ? (STATE.allocationPresets.find((preset) => preset.value === account.allocationPreset)?.label ?? account.allocationPreset) : ""
 
     const accessNote = account.earlyWithdrawalPenalty && account.accessAge !== null
-      ? `Accessible now — 10% penalty before age ${account.accessAge}`
+      ? `Accessible now — 10% penalty before age ${escapeHtml(account.accessAge)}`
       : account.accessAge === null
         ? account.type === "inherited-ira"
           ? "No age restriction (IRC §72(t)(2)(A)(iv))"
           : "Always accessible"
-        : `Accessible at ${account.accessAge}`
+        : `Accessible at ${escapeHtml(account.accessAge)}`
     const ruleOf55Note = account.ruleOf55SeparationAge ? ` — Rule of 55 at <span class="money">${account.ruleOf55SeparationAge}</span>` : ""
     const seppNote = account.seppMethod != null && account.seppStartAge != null
-      ? ` — SEPP (${account.seppMethod === "rmd" ? "RMD" : "amortization"}) from <span class="money">${account.seppStartAge}</span>`
+      ? ` — SEPP (${account.seppMethod === "rmd" ? "RMD" : "amortization"}) from <span class="money">${escapeHtml(account.seppStartAge)}</span>`
       : ""
 
     const showContribution = typeInfo.contributionAllowed
@@ -1080,7 +1080,7 @@ function renderAccounts() {
     const payoffNote = payoff
       ? payoff.error
         ? `<div class="derived warn-text">${escapeHtml(payoff.error)}</div>`
-        : `<div class="derived">Payoff in <span class="money">~${payoff.monthsRemaining} mo, around ${payoff.payoffDate}${account.mortgagePayoffAge != null ? ` (age ~${account.mortgagePayoffAge})` : ""}</span>. ${
+        : `<div class="derived">Payoff in <span class="money">~${payoff.monthsRemaining} mo, around ${escapeHtml(payoff.payoffDate)}${account.mortgagePayoffAge != null ? ` (age ~${account.mortgagePayoffAge})` : ""}</span>. ${
             account.mortgagePaymentInExpenses
               ? `Your expenses drop by ${moneySpan(account.mortgageMonthlyPayment)}/mo then.`
               : `Adds ${moneySpan(account.mortgageMonthlyPayment + (account.mortgageExtraPrincipal ?? 0))}/mo to your expenses until then.`
@@ -1091,13 +1091,13 @@ function renderAccounts() {
     row.innerHTML = `
       <div class="acct-id">
         ${reorderEnabled ? `<div class="drag-handle" title="Drag to change withdrawal order">⠿</div>` : ""}
-        <button type="button" class="bt-fold-toggle" data-fold-account="${account.id}" aria-expanded="${!accountFolded}">${accountFolded ? "▶" : "▼"}</button>
+        <button type="button" class="bt-fold-toggle" data-fold-account="${escapeHtml(account.id)}" aria-expanded="${!accountFolded}">${accountFolded ? "▶" : "▼"}</button>
         <div class="acct-id-text">
           <div class="name">${escapeHtml(account.name)}</div>
           <div class="balance">${moneySpan(account.balance)}</div>
           <div class="cat-note">${accessNote}${ruleOf55Note}${seppNote}</div>
         </div>
-        ${ACTIVE_DATA_SOURCE_MODE === "detached" ? `<button type="button" class="btn secondary acct-remove-btn" data-remove-account="${account.id}">Remove</button>` : ""}
+        ${ACTIVE_DATA_SOURCE_MODE === "detached" ? `<button type="button" class="btn secondary acct-remove-btn" data-remove-account="${escapeHtml(account.id)}">Remove</button>` : ""}
       </div>
       <div class="acct-fields" ${accountFolded ? "hidden" : ""}>
         <!-- Section 1: what this account IS -- type, and every field that describes it rather than
@@ -1129,8 +1129,8 @@ function renderAccounts() {
         <div class="field wide">
           <label>Coverage</label>
           <div class="radio-row">
-            <label><input type="radio" name="hsaCoverage-${account.id}" data-field="hsaCoverage" value="self" ${account.hsaCoverage !== "family" ? "checked" : ""}> Self-only</label>
-            <label><input type="radio" name="hsaCoverage-${account.id}" data-field="hsaCoverage" value="family" ${account.hsaCoverage === "family" ? "checked" : ""}> Family</label>
+            <label><input type="radio" name="hsaCoverage-${escapeHtml(account.id)}" data-field="hsaCoverage" value="self" ${account.hsaCoverage !== "family" ? "checked" : ""}> Self-only</label>
+            <label><input type="radio" name="hsaCoverage-${escapeHtml(account.id)}" data-field="hsaCoverage" value="family" ${account.hsaCoverage === "family" ? "checked" : ""}> Family</label>
           </div>
         </div>` : ""}
         ${account.type === "debt" ? `
@@ -1148,7 +1148,7 @@ function renderAccounts() {
         </div>
         <div class="field">
           <label>Balance as of</label>
-          <input type="date" data-field="mortgageBalanceAsOfDate" value="${account.mortgageBalanceAsOfDate ?? ""}">
+          <input type="date" data-field="mortgageBalanceAsOfDate" value="${escapeHtml(account.mortgageBalanceAsOfDate ?? "")}">
         </div>
         <div class="field">
           <label>Balance on that date</label>
@@ -1271,7 +1271,7 @@ function renderAccounts() {
             : `About ${Math.round(100 * (account.balance > 0 ? Math.max(0, 1 - account.costBasisAmount / account.balance) : 0))}% of this account is gains; only that part is taxed.`
         }</div>` : ""}
         <div class="field full ${account.accessAge !== null ? "" : "hidden"}">
-          <label class="checkbox-label"><input type="checkbox" data-field="earlyWithdrawalPenalty" ${account.earlyWithdrawalPenalty ? "checked" : ""}> Accept the 10% early withdrawal penalty for full access now, instead of waiting for age ${account.accessAge}<button type="button" class="help-icon" data-help="IRC §72(t): an early distribution from a qualified retirement plan owes an extra 10% on top of ordinary income tax. Enabling this makes the account fully accessible right away in the Bridge check, at that extra cost for any year before its normal access age.">?</button></label>
+          <label class="checkbox-label"><input type="checkbox" data-field="earlyWithdrawalPenalty" ${account.earlyWithdrawalPenalty ? "checked" : ""}> Accept the 10% early withdrawal penalty for full access now, instead of waiting for age ${escapeHtml(account.accessAge)}<button type="button" class="help-icon" data-help="IRC §72(t): an early distribution from a qualified retirement plan owes an extra 10% on top of ordinary income tax. Enabling this makes the account fully accessible right away in the Bridge check, at that extra cost for any year before its normal access age.">?</button></label>
         </div>
         <div class="employer-block ${account.seppMethod ? "" : "inactive"} ${account.accessAge !== null ? "" : "hidden"}">
           <div class="field full">
@@ -1284,7 +1284,7 @@ function renderAccounts() {
           </div>
           <div class="field">
             <label>Start age</label>
-            <input type="number" min="1" data-field="seppStartAge" value="${account.seppStartAge ?? ""}" ${account.seppMethod ? "" : "disabled"}>
+            <input type="number" min="1" data-field="seppStartAge" value="${escapeHtml(account.seppStartAge ?? "")}" ${account.seppMethod ? "" : "disabled"}>
           </div>
           <div class="field ${account.seppMethod === "amortization" ? "" : "hidden"}">
             <label>Interest rate</label>
@@ -1298,8 +1298,8 @@ function renderAccounts() {
         <div class="field full">
           <label>Withdrawals<button type="button" class="help-icon" data-help="Unrestricted treats this HSA like any other tax-free pot -- withdrawable for any spend, same as today.&#10;&#10;Fixed annual estimate caps what the simulation draws from this account each year at your own estimate of annual medical expenses (grown forward with inflation, same as your planned spending) -- anything beyond that comes from your other accounts instead, modeling the real-world restriction that only medical spend gets this account's tax-free withdrawal treatment.">?</button></label>
           <div class="radio-row">
-            <label><input type="radio" name="hsaRestriction-${account.id}" data-field="hsaWithdrawalRestriction" value="" ${account.hsaWithdrawalRestriction !== "fixed" ? "checked" : ""}> Unrestricted</label>
-            <label><input type="radio" name="hsaRestriction-${account.id}" data-field="hsaWithdrawalRestriction" value="fixed" ${account.hsaWithdrawalRestriction === "fixed" ? "checked" : ""}> Restrict to medical expenses</label>
+            <label><input type="radio" name="hsaRestriction-${escapeHtml(account.id)}" data-field="hsaWithdrawalRestriction" value="" ${account.hsaWithdrawalRestriction !== "fixed" ? "checked" : ""}> Unrestricted</label>
+            <label><input type="radio" name="hsaRestriction-${escapeHtml(account.id)}" data-field="hsaWithdrawalRestriction" value="fixed" ${account.hsaWithdrawalRestriction === "fixed" ? "checked" : ""}> Restrict to medical expenses</label>
           </div>
         </div>
         <div class="field hsa-medical-expense-field" ${account.hsaWithdrawalRestriction === "fixed" ? "" : "hidden"}>
@@ -1592,7 +1592,8 @@ function dragAfterElement(list, y) {
 function escapeHtml(text) {
   const div = document.createElement("div")
   div.textContent = text
-  return div.innerHTML
+  // innerHTML leaves quotes alone, which is only safe between tags; most of these go in attributes.
+  return div.innerHTML.replaceAll('"', "&quot;").replaceAll("'", "&#39;")
 }
 
 // Server-built sentences (findings, boost/payoff lines) embed dollar amounts and ages as plain
@@ -4470,7 +4471,7 @@ function renderPickerTable(table, options = {}) {
       const rows = group.categories
         .map(
           (category, categoryIndex) => `<tr class="bt-row ${groupClass} ${categoryIndex % 2 === 1 ? "bt-row-alt" : ""}${category.hidden || group.hidden ? " bt-hidden" : ""}">
-            <td class="bt-name"><label><input type="checkbox" class="bt-category-check" data-category-id="${category.id}" data-group="${groupClass}">${category.hidden ? hiddenMark : ""} ${escapeHtml(category.name)}</label></td>
+            <td class="bt-name"><label><input type="checkbox" class="bt-category-check" data-category-id="${escapeHtml(category.id)}" data-group="${groupClass}">${category.hidden ? hiddenMark : ""} ${escapeHtml(category.name)}</label></td>
             ${table.months.map((month) => numCells(category.months[month] ?? { budgeted: 0, spent: 0, balance: 0 }, month, previewedBudget(category.id, month), categoryFlag(category.id, month))).join("")}
           </tr>`,
         )
@@ -4972,6 +4973,7 @@ function applyDataSourceMode(mode) {
   // originally used, reinstated here (see its own rule in style.css).
   document.querySelector(".wordmark .subline").hidden = mode === "detached"
   document.querySelector(".sections").hidden = mode === "detached"
+  document.getElementById("planFileActions").hidden = mode !== "detached"
 }
 
 // Function to poll the current file-import session and update the topbar's own two info chips --
@@ -5213,6 +5215,75 @@ function clearDetachedDraft() {
   DETACHED_DRAFT = defaultDetachedDraft()
 }
 
+// A plan saved to a file, so it isn't only in this one browser. The wrapper around the draft says
+// what the file is and which shape it has. Raise the version only for a change this code couldn't
+// read on its own, since a page that has never heard of a newer one refuses it.
+const PLAN_FILE_FORMAT = "runway-plan"
+const PLAN_FILE_VERSION = 1
+
+function downloadPlan() {
+  const savedAt = new Date().toISOString()
+  downloadTextFile(`runway-plan-${savedAt.slice(0, 10)}.json`, JSON.stringify({ format: PLAN_FILE_FORMAT, version: PLAN_FILE_VERSION, savedAt, plan: DETACHED_DRAFT }, null, 2), "application/json")
+}
+
+// Function to turn a plan file's text into a draft, or throw saying what's wrong with it. Account
+// ids are made afresh rather than taken from the file: nothing outside the account refers to them.
+function draftFromPlanFile(text) {
+  let file
+  try {
+    file = JSON.parse(text)
+  } catch {
+    file = null
+  }
+  const plan = file?.plan
+  if (file?.format !== PLAN_FILE_FORMAT || typeof plan?.dashboard !== "object" || plan.dashboard === null || !Array.isArray(plan.accounts)) {
+    throw new Error("That isn't a plan file downloaded from this page.")
+  }
+  if (file.version > PLAN_FILE_VERSION) {
+    throw new Error("That plan was saved by a newer version of this page. Reload the page and try again.")
+  }
+  const { accountsSource, transactions } = plan
+  return {
+    dashboard: plan.dashboard,
+    accounts: plan.accounts.map((account) => ({ ...account, id: `detached-${Date.now()}-${detachedAccountCounter++}` })),
+    accountsSource: accountsSource ? { fileName: String(accountsSource.fileName), lastLoadedAt: accountsSource.lastLoadedAt } : null,
+    transactions: typeof transactions?.content === "string" ? { fileName: String(transactions.fileName), content: transactions.content, lastLoadedAt: transactions.lastLoadedAt } : null,
+  }
+}
+
+async function loadPlanFile(file) {
+  try {
+    const draft = draftFromPlanFile(await file.text())
+    // The server's own validation, before anything here is replaced.
+    await api("/api/retirement/detached/state", { method: "POST", body: JSON.stringify({ dashboard: draft.dashboard, accounts: draft.accounts }) })
+    if (!confirm(`Replace the plan on this page with the one in ${file.name}? What's here now will be lost unless you've downloaded it.`)) return
+    DETACHED_DRAFT = draft
+    saveDetachedDraft()
+  } catch (error) {
+    showError(`Couldn't load ${file.name}: ${error.message}`)
+    return
+  }
+  await showDetachedDraft()
+}
+
+// Function to redraw everything that depends on the draft, once the whole of it has been replaced.
+// The chips and the category picker both come from its imported files, not from STATE.
+async function showDetachedDraft() {
+  await loadState()
+  await runCheck()
+  await refreshDataSourceChip()
+  loadExpenseCategoryOptions()
+}
+
+document.getElementById("downloadPlanBtn").addEventListener("click", downloadPlan)
+document.getElementById("loadPlanBtn").addEventListener("click", () => document.getElementById("loadPlanPicker").click())
+document.getElementById("loadPlanPicker").addEventListener("change", async (e) => {
+  const file = e.target.files[0]
+  // Cleared so that picking the same file again still counts as a change.
+  e.target.value = ""
+  if (file) await runExclusive(() => loadPlanFile(file))
+})
+
 // "linked" (default) or "detached" -- read once at boot from GET /api/mode (see checkSession
 // below) and never changed after; which mode a given SERVER is running is fixed for its whole
 // process lifetime (see AppServerOptions.mode's own doc comment in app-server.ts), so this is
@@ -5377,19 +5448,10 @@ document.getElementById("dataSourceChip").addEventListener("click", () => showLo
 document.getElementById("transactionsChip").addEventListener("click", () => showLoginModal(true))
 document.getElementById("logoutBtn").addEventListener("click", async () => {
   if (SERVER_MODE === "detached") {
-    // Nothing server-side to DELETE, and no other mode to return to -- clearDetachedDraft resets
-    // the draft, then a plain loadState()+runCheck() re-renders the same real page in place with a
-    // blank plan; no whole-page reload needed (see clearDetachedDraft's own doc comment).
+    // Nothing server-side to DELETE, and no other mode to return to -- resetting the draft and
+    // redrawing is the whole action (see clearDetachedDraft's own doc comment).
     clearDetachedDraft()
-    await loadState()
-    await runCheck()
-    // Same two calls the successful-import branch of the login form's own submit handler makes --
-    // without these, the chips keep naming the just-cleared files (refreshDataSourceChip is the
-    // only thing that updates CURRENT_TRANSACTIONS_FILE_NAME, which renderSimSettings' own Manual/
-    // Transactions default resolution depends on) and the category picker keeps showing categories
-    // derived from a transactions file that no longer exists.
-    await refreshDataSourceChip()
-    loadExpenseCategoryOptions()
+    await showDetachedDraft()
     return
   }
   try {
