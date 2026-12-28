@@ -424,6 +424,17 @@ describe("PATCH /api/retirement/accounts/:id", () => {
     expect(growingBody.accounts[0]?.seppAnnualAmount).toBe(696133)
   })
 
+  it("counts a debt payment as already in expenses unless told otherwise", async () => {
+    const url = await boot({ accounts: [{ id: "a1", name: "Mortgage", offbudget: true, closed: false }] })
+    const patch = async (body: object) => {
+      const res = await fetch(`${url}api/retirement/accounts/a1`, { method: "PATCH", body: JSON.stringify(body) })
+      return res.status === 200 ? (await readJson<StateResponse>(res)).accounts[0]?.mortgagePaymentInExpenses : res.status
+    }
+    expect(await patch({ type: "debt" })).toBe(true)
+    expect(await patch({ mortgagePaymentInExpenses: false })).toBe(false)
+    expect(await patch({ mortgagePaymentInExpenses: "no" })).toBe(400)
+  })
+
   it("starts each Social Security stream by its own person's age, and rejects a bad birth date", async () => {
     const url = await boot({ accounts: [{ id: "a1", name: "Brokerage", offbudget: true, closed: false }] })
     const bornYearsAgo = (years: number) => `${new Date().getUTCFullYear() - years}-01-01`
@@ -544,7 +555,7 @@ describe("GET /api/retirement/check", () => {
         type: "debt",
         mortgageInterestRate: 0.05,
         mortgageMonthlyPayment: 100000, // $1,000/mo
-        mortgageBalanceAsOfDate: "2026-01-01",
+        mortgageBalanceAsOfDate: new Date().toISOString().slice(0, 10),
         mortgageBalanceAsOf: 1000000, // $10,000 -- a handful of months to pay off
       }),
     })

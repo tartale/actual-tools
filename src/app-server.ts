@@ -207,8 +207,9 @@ interface AccountState {
   mortgageBalanceAsOfDate: string | null
   mortgageBalanceAsOf: number | null
   mortgageExtraPrincipal: number | null
+  mortgagePaymentInExpenses: boolean
   mortgagePayoff: MortgagePayoff | { error: string } | null
-  // Whole-year age at payoff, same rounding as fire-generate.ts's debtPayoffIncomeStreams (which
+  // Whole-year age at payoff, same rounding as fire-generate.ts's debtPaymentAdjustments (which
   // this mirrors) -- null whenever mortgagePayoff itself is null/an error, or currentAge isn't
   // known yet (no birth date entered).
   mortgagePayoffAge: number | null
@@ -393,6 +394,7 @@ async function buildStateFromConfig(
       mortgageBalanceAsOfDate: account.mortgageBalanceAsOfDate,
       mortgageBalanceAsOf: account.mortgageBalanceAsOf,
       mortgageExtraPrincipal: account.mortgageExtraPrincipal,
+      mortgagePaymentInExpenses: account.mortgagePaymentInExpenses,
       mortgagePayoff,
       mortgagePayoffAge,
       rothBasis: account.rothBasis,
@@ -640,6 +642,12 @@ function applyAccountPatch(
     } else {
       throw new Error(`ruleOf55SeparationAge must be a positive number or null.`)
     }
+  }
+  if ("mortgagePaymentInExpenses" in patch) {
+    if (typeof patch.mortgagePaymentInExpenses !== "boolean") {
+      throw new Error("mortgagePaymentInExpenses must be a boolean.")
+    }
+    next.mortgagePaymentInExpenses = patch.mortgagePaymentInExpenses
   }
   if ("earlyWithdrawalPenalty" in patch) {
     const value = patch.earlyWithdrawalPenalty
