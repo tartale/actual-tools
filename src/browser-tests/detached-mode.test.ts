@@ -237,6 +237,30 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     expect(errors).toEqual([])
   }, 60000)
 
+  it("unchecking a debt's 'already included' adds its payment to expenses, and survives a reload", async () => {
+    const { page: ui, errors } = await openDetachedPage()
+    await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+    await ui.evaluate((today) => {
+      const key = "runway.detachedMode.draft.v1"
+      const loan = { type: "debt", mortgageInterestRate: 0.05, mortgageMonthlyPayment: 1000_00, mortgageBalanceAsOfDate: today, mortgageBalanceAsOf: 100000_00 }
+      const brokerage = { id: "b", name: "Brokerage", balance: 500000_00, type: "brokerage" }
+      const dashboard = { birthDate: "1986-01-01", retirementAges: [65], fileModeAnnualExpense: 50000_00 }
+      localStorage.setItem(key, JSON.stringify({ dashboard, accounts: [brokerage, { id: "m", name: "Mortgage", balance: -100000_00, ...loan }] }))
+    }, new Date().toISOString().slice(0, 10))
+    await ui.reload()
+    const row = ui.locator('.account-row[data-account-id="m"]')
+    const included = row.locator("input[data-field='mortgagePaymentInExpenses']")
+    expect(await included.isChecked()).toBe(true)
+    expect(await row.textContent()).toContain("Your expenses drop by $1,000")
+
+    await included.uncheck()
+    await expect.poll(() => row.textContent(), { timeout: 15000 }).toContain("Adds $1,000")
+    await ui.reload()
+    await included.waitFor()
+    expect(await included.isChecked()).toBe(false)
+    expect(errors).toEqual([])
+  }, 60000)
+
   it("a contribution's annual increase starts at the inflation default, switches between % and $, and survives a reload", async () => {
     const { page: ui, errors } = await openDetachedPage()
     await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })

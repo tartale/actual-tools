@@ -1079,7 +1079,11 @@ function renderAccounts() {
     const payoffNote = payoff
       ? payoff.error
         ? `<div class="derived warn-text">${escapeHtml(payoff.error)}</div>`
-        : `<div class="derived">Payoff in <span class="money">~${payoff.monthsRemaining} mo, around ${payoff.payoffDate}${account.mortgagePayoffAge != null ? ` (age ~${account.mortgagePayoffAge})` : ""}</span></div>`
+        : `<div class="derived">Payoff in <span class="money">~${payoff.monthsRemaining} mo, around ${payoff.payoffDate}${account.mortgagePayoffAge != null ? ` (age ~${account.mortgagePayoffAge})` : ""}</span>. ${
+            account.mortgagePaymentInExpenses
+              ? `Your expenses drop by ${moneySpan(account.mortgageMonthlyPayment)}/mo then.`
+              : `Adds ${moneySpan(account.mortgageMonthlyPayment + (account.mortgageExtraPrincipal ?? 0))}/mo to your expenses until then.`
+          }</div>`
       : ""
 
     const accountFolded = ACCOUNT_FOLDS.has(account.id)
@@ -1152,10 +1156,13 @@ function renderAccounts() {
           </div>
         </div>
         <div class="field">
-          <label>Extra principal<button type="button" class="help-icon" data-help="Extra paid toward principal each month, on top of the regular payment above -- shortens the payoff estimate below.&#10;&#10;Only the regular payment is assumed to free up spend once this is paid off, not this extra amount -- it's usually a discretionary overpayment funded outside your regular budgeted spend, even when the regular payment itself is tracked normally.">?</button></label>
+          <label>Extra principal<button type="button" class="help-icon" data-help="Extra paid toward principal each month, on top of the regular payment above -- shortens the payoff estimate below.&#10;&#10;If the payment is already included in your expenses, only the regular payment is assumed to stop at payoff, not this extra amount -- it's usually a discretionary overpayment funded outside your regular budgeted spend.">?</button></label>
           <div class="input-affix prefix-dollar">
             <input type="text" inputmode="decimal" data-field="mortgageExtraPrincipal" value="${formatMoneyInputValue(account.mortgageExtraPrincipal)}" placeholder="not entered">
           </div>
+        </div>
+        <div class="field full">
+          <label class="checkbox-label"><input type="checkbox" data-field="mortgagePaymentInExpenses" ${account.mortgagePaymentInExpenses ? "checked" : ""}>Payment already included in my expenses<button type="button" class="help-icon" data-help="Whether the expenses this plan uses already count this payment.&#10;&#10;Checked: your expenses stay as they are, then drop by the payment once the loan is paid off.&#10;&#10;Unchecked: the payment, plus any extra principal, is added on top until then. Use this if you record it as a transfer in Actual, or left it out of an expense figure you typed in.&#10;&#10;Either way the payment stays the same every year; inflation doesn't raise it.">?</button></label>
         </div>
         ${payoffNote}` : ""}
         ${!typeInfo.isPortfolio ? `<div class="no-fields-note">Not part of the investable portfolio — no allocation or contribution to set.</div>` : ""}
@@ -1472,6 +1479,12 @@ function renderAccounts() {
       attachMoneyFormatting(mortgageExtraPrincipalInput)
       mortgageExtraPrincipalInput.addEventListener("moneycommit", (e) => {
         runExclusive(() => patchAccount(account.id, { mortgageExtraPrincipal: parseMoneyInputCents(e.target.value) }))
+      })
+    }
+    const mortgageInExpensesInput = row.querySelector("input[data-field='mortgagePaymentInExpenses']")
+    if (mortgageInExpensesInput) {
+      mortgageInExpensesInput.addEventListener("change", (e) => {
+        runExclusive(() => patchAccount(account.id, { mortgagePaymentInExpenses: e.target.checked }))
       })
     }
     const mortgageDateInput = row.querySelector("input[data-field='mortgageBalanceAsOfDate']")

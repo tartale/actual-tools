@@ -103,11 +103,8 @@ describe("checkDashboard in file mode (actualConfig: null)", () => {
   })
 
   // Issue #55: "Ensure that the 'Debt payoff' drop is being included in the projected expenses."
-  // simulateBridge's own generic income-stream netting is already proven (fire-analysis.test.ts's
-  // "nets a later-starting income stream..."), but nothing end-to-end proved
-  // debtPayoffIncomeStreams (this file) actually PRODUCES that stream from a debt account's own
-  // mortgage-payoff fields and gets it merged into checkDashboard's real bridge result. It does --
-  // the exact same debt account, same balance, differs only in whether the payoff fields are set,
+  // End to end from a debt account's own mortgage-payoff fields to checkDashboard's real bridge
+  // result: the exact same debt account, same balance, differs only in whether the payoff fields are set,
   // and the version WITH them measurably extends the depletion age (confirmed live against the
   // real numbers below before writing this as a permanent regression test).
   it("a debt account's own payoff measurably extends the bridge depletion age, once its mortgage fields are set", async () => {
@@ -148,6 +145,59 @@ describe("checkDashboard in file mode (actualConfig: null)", () => {
     expect(withDepletion).not.toBeNull()
     expect(withDepletion as number).toBeGreaterThan(withoutDepletion as number)
     expect(payoffAge).toBeLessThan(withDepletion as number)
+  })
+
+  describe("a loan payment", () => {
+    // $60,000 at 0%, $1,000/mo plus $1,000/mo extra principal in one case: payoff in 5 years (or 2.5).
+    const run = async (loan: { mortgagePaymentInExpenses?: boolean; mortgageExtraPrincipal?: number } | null) => {
+      const dataSource = fileAccountDataSource("accounts.csv", "name,balance\nBrokerage,5000000.00\nMortgage,60000.00\n")
+      const today = new Date().toISOString().slice(0, 10)
+      const accounts = classifyAccounts(
+        await dataSource.fetchAccounts(),
+        {
+          accounts: [
+            { match: "Brokerage", type: "brokerage", customReturnMean: 0, customReturnStdDev: 0, customWithdrawalTaxRate: 0 },
+            { match: "Mortgage", type: "debt", ...(loan && { mortgageInterestRate: 0, mortgageMonthlyPayment: 1000_00, mortgageBalanceAsOfDate: today, mortgageBalanceAsOf: 60000_00, ...loan }) },
+          ],
+        },
+        "1970-01-01",
+        null,
+      )
+      const monteCarloAssumptions = { ...DEFAULT_MONTE_CARLO_ASSUMPTIONS, inflationStdDev: 0, simulationCount: 10 }
+      const result = await checkDashboard(null, dataSource, accounts, { ...baseOptions, monteCarloAssumptions, fileModeSpend: { annualSpend: 60000_00, basis: null } })
+      const timeline = result.bridgeResults[0]?.timeline ?? []
+      // The whole point of one shared model: with no randomness, both land on the same balance.
+      timeline.slice(0, 15).forEach((point, year) => {
+        expect(result.monteCarloResults[0]?.percentileBands[year]?.p50).toBeCloseTo(point.accessibleBalance, -2)
+      })
+      return { spend: timeline.map((point) => Math.round((point.projectedSpend ?? 0) / 100)), payoff: result.debtPayoffs[0] }
+    }
+    const inflated = (amount: number, year: number) => Math.round(amount * 1.03 ** year)
+
+    it("already in expenses stays flat until payoff, then drops out", async () => {
+      const { spend, payoff } = await run({})
+      expect(payoff).toMatchObject({ payoffAge: 60, monthlyAmount: 1000_00 })
+      expect(spend[0]).toBe(60000)
+      expect(spend[4]).toBe(inflated(48000, 4) + 12000)
+      expect(spend[5]).toBe(inflated(48000, 5))
+    })
+
+    it("not in expenses is added on top until payoff, then stops", async () => {
+      const { spend } = await run({ mortgagePaymentInExpenses: false })
+      expect(spend[0]).toBe(72000)
+      expect(spend[4]).toBe(inflated(60000, 4) + 12000)
+      expect(spend[5]).toBe(inflated(60000, 5))
+    })
+
+    it("counts extra principal only when it isn't already in expenses", async () => {
+      expect((await run({ mortgagePaymentInExpenses: false, mortgageExtraPrincipal: 1000_00 })).payoff).toMatchObject({ payoffAge: 58, monthlyAmount: 2000_00 })
+      expect((await run({ mortgageExtraPrincipal: 1000_00 })).payoff).toMatchObject({ monthlyAmount: 1000_00 })
+    })
+
+    it("changes nothing without payoff details", async () => {
+      const { spend } = await run(null)
+      expect(spend[5]).toBe(inflated(60000, 5))
+    })
   })
 
   // Issue #59: "restrict HSA withdrawals to Medical expenses only." simulateBridge's own capping
