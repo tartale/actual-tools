@@ -438,6 +438,18 @@ describe("PATCH /api/retirement/accounts/:id", () => {
     expect(await patch({ type: "traditional-401k" })).toBeNull()
   })
 
+  it("takes a cost basis as a share of the live balance instead, one replacing the other", async () => {
+    const url = await boot({ accounts: [{ id: "basis-rate", name: "Savings", offbudget: true, closed: false }], transactionsByAccount: { "basis-rate": [{ amount: 10_000_00, transfer_id: null }] } })
+    const patch = async (body: object) => {
+      const account = (await readJson<StateResponse>(await fetch(`${url}api/retirement/accounts/basis-rate`, { method: "PATCH", body: JSON.stringify(body) }))).accounts[0]
+      return [account?.costBasis, account?.costBasisRate, account?.costBasisAmount]
+    }
+    expect(await patch({ type: "savings", costBasis: 4000_00 })).toEqual([4000_00, null, 4000_00])
+    expect(await patch({ costBasisRate: 0.9 })).toEqual([null, 0.9, 9000_00])
+    expect(await patch({ costBasis: 4000_00 })).toEqual([4000_00, null, 4000_00])
+    expect(await patch({ costBasis: null, costBasisRate: null })).toEqual([null, null, null])
+  })
+
   it("counts a debt payment as already in expenses unless told otherwise", async () => {
     const url = await boot({ accounts: [{ id: "a1", name: "Mortgage", offbudget: true, closed: false }] })
     const patch = async (body: object) => {

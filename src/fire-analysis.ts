@@ -1,5 +1,5 @@
 import { addMonthsToDate, formatUsd } from "./actual-helpers.ts"
-import { contributionsInYear, isPortfolioCategory } from "./fire-accounts.ts"
+import { contributionsInYear, costBasisOf, isPortfolioCategory } from "./fire-accounts.ts"
 import type { ClassifiedAccount, TaxTreatment } from "./fire-accounts.ts"
 import { ALLOCATION_PRESET_RETURNS, EARLY_WITHDRAWAL_PENALTY_RATE, effectiveAccessAge, withdrawalTaxRateFor } from "./fire-dashboard.ts"
 import type { RetirementIncomeStream } from "./fire-dashboard.ts"
@@ -81,7 +81,7 @@ export interface BridgeAccount {
   balance: number
   accessAge: number | null
   annualContribution: number
-  // Same field and meaning as ClassifiedAccount's own, as of today.
+  // In cents, as of today -- see costBasisOf.
   costBasis: number | null
   // Same fields and meaning as ClassifiedAccount's own.
   contributionIncreaseRate: number | null
@@ -1041,7 +1041,7 @@ export function toBridgeAccounts(
         balance,
         accessAge: effectiveAccessAge(account, retirementAge),
         annualContribution: annualContributions.get(account.id) ?? 0,
-        costBasis: account.costBasis,
+        costBasis: costBasisOf(account, balance),
         contributionIncreaseRate: account.contributionIncreaseRate,
         contributionIncreaseAmount: account.contributionIncreaseAmount,
         annualSalary: account.annualSalary,
