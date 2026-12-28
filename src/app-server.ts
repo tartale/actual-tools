@@ -172,6 +172,9 @@ interface AccountState {
   defaultWithdrawalTaxRate: number
   monthlyContribution: number | null
   monthlyContributionIsMax: boolean
+  // See ClassifiedAccount's doc comment.
+  contributionIncreaseRate: number | null
+  contributionIncreaseAmount: number | null
   ruleOf55SeparationAge: number | null
   // See ClassifiedAccount's doc comment. Only meaningful for a type with a non-null accessAge --
   // the client only shows the option then, same gating as ruleOf55SeparationAge's own
@@ -368,6 +371,8 @@ async function buildStateFromConfig(
       defaultWithdrawalTaxRate: WITHDRAWAL_TAX_RATES[account.taxTreatment],
       monthlyContribution: account.monthlyContribution,
       monthlyContributionIsMax: override?.monthlyContribution === "max",
+      contributionIncreaseRate: account.contributionIncreaseRate,
+      contributionIncreaseAmount: account.contributionIncreaseAmount,
       ruleOf55SeparationAge: account.ruleOf55SeparationAge,
       earlyWithdrawalPenalty: account.earlyWithdrawalPenalty,
       seppMethod: account.seppMethod,
@@ -695,6 +700,13 @@ function applyAccountPatch(
     } else {
       throw new Error(`${label} must be a positive number or null.`)
     }
+  }
+  // Setting one replaces the other. 0 is a real choice here (never increase), not "clear".
+  for (const [field, other] of [["contributionIncreaseRate", "contributionIncreaseAmount"], ["contributionIncreaseAmount", "contributionIncreaseRate"]] as const) {
+    if (typeof patch[field] === "number") {
+      delete next[other]
+    }
+    applyPositiveOrNull(field, field, "allow")
   }
   applyPositiveOrNull("annualSalary", "annualSalary")
   applyPositiveOrNull("employerMatchRate", "employerMatchRate")

@@ -27,6 +27,8 @@ function account(overrides: Partial<ClassifiedAccount> & Pick<ClassifiedAccount,
     annualSalary: null,
     employerMatchRate: null,
     employerMatchCapRate: null,
+    contributionIncreaseRate: null,
+    contributionIncreaseAmount: null,
     salaryColaRate: null,
     hsaCoverage: null,
     hsaWithdrawalRestriction: null,
@@ -142,5 +144,20 @@ describe("contributions stop at the retirement age", () => {
     const bridge = simulateBridge(toBridgeAccounts([a1], balances, new Map([["a1", 6_500_00]]), 63), 60, 63, 70, 0, 0)
     const end = bridge.timeline.at(-1)
     expect((end?.accessibleBalance ?? 0) + (end?.lockedBalance ?? 0)).toBeCloseTo(withMatch, 0)
+  })
+
+  it.each([
+    ["percentage", { contributionIncreaseRate: 0.1 }, 1_000_00 * 12 * (1 + 1.1 + 1.21)],
+    ["dollar", { contributionIncreaseAmount: 50_00 }, 12 * (1_000_00 + 1_050_00 + 1_100_00)],
+  ])("applies a %s increase the same way in both, whatever inflation does", (_, increase, contributed) => {
+    const a1 = account({ id: "a1", type: "brokerage", category: "investment-taxable", allocationPreset: "cash", customReturnMean: 0, customReturnStdDev: 0, monthlyContribution: 1_000_00, ...increase })
+    const balances = new Map([["a1", 100_000_00]])
+
+    const monteCarlo = runRetirementMonteCarlo([a1], balances, 60, 63, 70, 0, { ...MONTE_CARLO_ASSUMPTIONS, simulationCount: 10 })
+    expect(monteCarlo.percentileBands.at(-1)?.p50).toBeCloseTo(100_000_00 + contributed, 0)
+
+    const bridge = simulateBridge(toBridgeAccounts([a1], balances, new Map([["a1", 12 * 1_000_00]]), 63), 60, 63, 70, 0, 0.03)
+    const end = bridge.timeline.at(-1)
+    expect((end?.accessibleBalance ?? 0) + (end?.lockedBalance ?? 0)).toBeCloseTo(100_000_00 + contributed, 0)
   })
 })
