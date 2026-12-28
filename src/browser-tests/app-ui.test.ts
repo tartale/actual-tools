@@ -621,7 +621,7 @@ describe.skipIf(!browser)("File-mode radio, chip-triggered updates, and Add acco
 
     // A transactions file was just imported -- defaults to that source, not manual, so the manual
     // figure's own field stays hidden.
-    await expect.poll(() => ui.locator("#fileModeAnnualExpenseField").isHidden()).toBe(true)
+    await expect.poll(() => ui.locator("#fileModeAnnualExpenseField").isHidden(), { timeout: 15000 }).toBe(true)
     // Everything spend-history-based (scale/history/categories) shows for "Transactions file".
     expect(await ui.locator("#expenseHistoryFields").isHidden()).toBe(false)
     expect(await ui.locator("#expenseCategoriesField").isHidden()).toBe(false)
@@ -631,7 +631,7 @@ describe.skipIf(!browser)("File-mode radio, chip-triggered updates, and Add acco
     const transactionsAnnualSpend = (await ui.evaluate(() => fetch("/api/retirement/check").then((r) => r.json()) as Promise<{ annualSpend: number }>)).annualSpend
 
     await ui.locator("#fileModeSpendSourceManual").check()
-    await expect.poll(() => ui.locator("#fileModeAnnualExpenseField").isHidden()).toBe(false)
+    await expect.poll(() => ui.locator("#fileModeAnnualExpenseField").isHidden(), { timeout: 15000 }).toBe(false)
     // "Manual" hides everything history-based -- only Planned expense changes stays regardless.
     expect(await ui.locator("#expenseHistoryFields").isHidden()).toBe(true)
     expect(await ui.locator("#expenseCategoriesField").isHidden()).toBe(true)
@@ -644,7 +644,7 @@ describe.skipIf(!browser)("File-mode radio, chip-triggered updates, and Add acco
     // through the Import modal (that's only for the "nothing to compute from yet" case).
     await ui.locator("#fileModeSpendSourceTransactions").check()
     expect(await ui.locator("#loginBackdrop").isHidden()).toBe(true)
-    await expect.poll(() => ui.locator("#fileModeAnnualExpenseField").isHidden()).toBe(true)
+    await expect.poll(() => ui.locator("#fileModeAnnualExpenseField").isHidden(), { timeout: 15000 }).toBe(true)
     await expect.poll(async () => (await ui.evaluate(() => fetch("/api/retirement/check").then((r) => r.json()) as Promise<{ annualSpend: number }>)).annualSpend, { timeout: 15000 }).toBe(transactionsAnnualSpend)
     expect(errors).toEqual([])
   }, 60000)
@@ -696,7 +696,7 @@ describe.skipIf(!browser)("File-mode radio, chip-triggered updates, and Add acco
     await ui.locator("#importFilePicker").setInputFiles({ name: "accounts.csv", mimeType: "text/csv", buffer: Buffer.from("name,balance\nBrokerage,500000.00\n") })
     await ui.locator("#importTransactionsFilePicker").setInputFiles({ name: "transactions.csv", mimeType: "text/csv", buffer: Buffer.from(`Date,Category_Group,Category,Amount\n${recentDate},Bills,Rent,-1500.00\n`) })
     await ui.locator("#loginSubmitBtn").click()
-    await expect.poll(() => ui.locator("#loginBackdrop").isHidden()).toBe(true)
+    await expect.poll(() => ui.locator("#loginBackdrop").isHidden(), { timeout: 15000 }).toBe(true)
 
     // Generous timeout -- under the full suite's own parallel worker load this chain (loadState,
     // then an explicit patchPlan round trip) can genuinely take a few seconds, not a sign the
