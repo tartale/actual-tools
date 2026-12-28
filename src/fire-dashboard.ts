@@ -1,3 +1,4 @@
+import { ageFromBirthDate } from "./actual-helpers.ts"
 import { DEFAULT_INFLATION_MEAN, contributionsInYear, portfolioAccounts } from "./fire-accounts.ts"
 import type {
   ClassifiedAccount,
@@ -282,13 +283,20 @@ export interface RetirementIncomeStream {
 // Security stream only counts once a claiming age is chosen AND that age's own figure has actually
 // been entered; an Other Income stream needs both a start age and an amount. Order doesn't matter
 // here -- buildSpendingPhases sorts by start age itself.
-export function retirementIncomeStreams(dashboard: Pick<DashboardConfig, "socialSecurityStreams" | "otherIncomeStreams">): RetirementIncomeStream[] {
+export function retirementIncomeStreams(
+  dashboard: Pick<DashboardConfig, "birthDate" | "socialSecurityStreams" | "otherIncomeStreams">,
+  asOf: Date = new Date(),
+): RetirementIncomeStream[] {
   const streams: RetirementIncomeStream[] = []
   for (const stream of dashboard.socialSecurityStreams) {
     const monthly = stream.claimingAge === 62 ? stream.monthlyAt62 : stream.claimingAge === 67 ? stream.monthlyAt67 : stream.claimingAge === 70 ? stream.monthlyAt70 : null
     if (stream.claimingAge != null && monthly != null) {
       const label = stream.label?.trim() || "Yourself"
-      streams.push({ id: stream.id, name: `Social Security (${label})`, kind: "social-security", startAge: stream.claimingAge, annualAmount: monthly * 12 })
+      // startAge is a point on the plan's own timeline, so someone else's claiming age moves by how
+      // much older or younger they are. Whole ages as of today, the same way the timeline itself
+      // counts years, so it starts in the first year they've already reached claimingAge.
+      const ageDifference = stream.birthDate != null && dashboard.birthDate != null ? ageFromBirthDate(dashboard.birthDate, asOf) - ageFromBirthDate(stream.birthDate, asOf) : 0
+      streams.push({ id: stream.id, name: `Social Security (${label})`, kind: "social-security", startAge: stream.claimingAge + ageDifference, annualAmount: monthly * 12 })
     }
   }
   for (const stream of dashboard.otherIncomeStreams) {

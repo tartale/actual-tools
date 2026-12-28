@@ -574,7 +574,9 @@ which always applies regardless of where the current figure comes from.
 **Retirement income** (optional): a pension (start age + monthly amount)
 and Social Security (the three SSA-statement reference figures — at 62, at
 67/full retirement age, and at 70 — plus which of those ages you actually
-plan to claim at). Both are guaranteed income sources, not portfolio pots,
+plan to claim at). Each Social Security entry has its own birth date, which
+starts as yours: change it for a spouse, and their claiming age is placed at
+the age you'll be when they reach it. Both are guaranteed income sources, not portfolio pots,
 so they don't get an allocation or an access age; instead, each reduces
 how much the Monte Carlo simulation needs to draw from the portfolio once
 it starts, via extra spending phases stepping the withdrawal down at the

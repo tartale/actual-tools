@@ -424,6 +424,24 @@ describe("PATCH /api/retirement/accounts/:id", () => {
     expect(growingBody.accounts[0]?.seppAnnualAmount).toBe(696133)
   })
 
+  it("starts each Social Security stream by its own person's age, and rejects a bad birth date", async () => {
+    const url = await boot({ accounts: [{ id: "a1", name: "Brokerage", offbudget: true, closed: false }] })
+    const bornYearsAgo = (years: number) => `${new Date().getUTCFullYear() - years}-01-01`
+    const stream = { label: null, claimingAge: 67, monthlyAt62: null, monthlyAt67: 200000, monthlyAt70: null }
+    const patchStreams = (birthDate: string) =>
+      fetch(`${url}api/retirement/plan`, {
+        method: "PATCH",
+        body: JSON.stringify({ birthDate: bornYearsAgo(50), retirementAges: [55], planToAge: 90, socialSecurityStreams: [{ id: "you", ...stream }, { id: "spouse", ...stream, birthDate }] }),
+      })
+    expect((await patchStreams(bornYearsAgo(46))).status).toBe(200)
+    const check = await readJson<CheckResult>(await fetch(`${url}api/retirement/check`))
+    expect(check.incomeStreams.map((s) => [s.id, s.startAge])).toEqual([["you", 67], ["spouse", 71]])
+
+    for (const bad of ["not-a-date", bornYearsAgo(-1)]) {
+      expect((await patchStreams(bad)).status).toBe(400)
+    }
+  })
+
   it("defaults a contribution's annual increase to the Inflation setting, and keeps a rate and a dollar amount mutually exclusive", async () => {
     const url = await boot({ accounts: [{ id: "a1", name: "Brokerage", offbudget: true, closed: false }] })
     const patch = async (path: string, body: object) => {

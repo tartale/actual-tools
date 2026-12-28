@@ -485,12 +485,12 @@
                  user actually adds one. Same dynamic-list pattern as #expenseAdjustmentsList/
                  #taxBandsList (renderSocialSecurityStreams/renderOtherIncomeStreams in app.js). -->
             <div class="income-section">
-              <div class="income-label">Social Security<button type="button" class="help-icon" data-help="One entry per person's own benefit -- add a second one (with its own label) for a spouse's. The label appears in the marker, e.g. \"Social Security (Yourself): ...\"; left blank, it defaults to \"Yourself\".">?</button></div>
+              <div class="income-label">Social Security<button type="button" class="help-icon" data-help="One entry per person's own benefit -- add a second one for a spouse's, with its own label and birth date.&#10;&#10;Birth date: whose benefit this is. It starts as your own; change it for a spouse.&#10;&#10;Claim age: that person's age when they claim, not yours. The chart marks it at your age that year, so a spouse three years younger claiming at 67 shows up when you're 70.&#10;&#10;The label appears in the marker; left blank, it's &quot;Yourself&quot;.">?</button></div>
               <div id="socialSecurityStreamsList"></div>
               <button type="button" class="btn secondary btn-add" id="addSocialSecurityBtn">Add Social Security</button>
             </div>
             <div class="income-section">
-              <div class="income-label">Other income<button type="button" class="help-icon" data-help="Any other guaranteed income with its own start age -- a pension, an annuity, rental income. The label is required and used verbatim in the marker. Withdrawal tax rate estimates how much of the gross monthly amount is actually taken by tax before it reduces what the portfolio needs to fund; leave it on auto unless you know your own rate.">?</button></div>
+              <div class="income-label">Other income<button type="button" class="help-icon" data-help="Any other guaranteed income with its own start age -- a pension, an annuity, rental income. Start age is always your own age, even for a spouse's pension. The label is required and used verbatim in the marker. Withdrawal tax rate estimates how much of the gross monthly amount is actually taken by tax before it reduces what the portfolio needs to fund; leave it on auto unless you know your own rate.">?</button></div>
               <div id="otherIncomeStreamsList"></div>
               <button type="button" class="btn secondary btn-add" id="addOtherIncomeBtn">Add Other Income</button>
             </div>
