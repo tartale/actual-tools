@@ -338,7 +338,11 @@ this process even if someone tried. Neither Budget nor Retirement exists
 in this mode at all (the top nav is hidden entirely, not just disabled);
 the icon next to the privacy toggle reads **Clear my data** here instead
 of Log out — it resets the locally-held plan/account list in place, with
-nowhere else to navigate to. Still early (issue #38) — no CSV upload to
+nowhere else to navigate to. Because the plan exists only in that browser,
+**Download plan** (in the Plan card's header) saves all of it to a file,
+imported transactions included, and **Load plan** replaces what's on the
+page with a file saved earlier — a backup, or a way to move to another
+browser. Still early (issue #38) — no CSV upload to
 seed the list yet, and no richer per-account editor (allocation, access
 age, contributions, ...) beyond type — both are tracked for a later phase.
 
