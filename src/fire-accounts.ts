@@ -348,6 +348,11 @@ export interface ClassifiedAccount {
   // the time an account reaches this shape, so every reader of this field is unaffected by the
   // sentinel's existence.
   monthlyContribution: number | null
+  // How much monthlyContribution goes up each year until retirement -- one or the other, never both:
+  // a rate (0.03 = 3%, compounding) or cents added to the monthly figure every year. Already
+  // resolved: with neither configured, the rate is the plan's own Inflation (mean).
+  contributionIncreaseRate: number | null
+  contributionIncreaseAmount: number | null
   // The age this account's owner expects to separate from the employer holding it, or null. Its
   // mere presence asserts "this is a real, currently-held 401(k)/403(b)" -- only ever meaningful
   // when the account's type has ruleOf55Eligible: true. See fire-dashboard.ts's effectiveAccessAge.
@@ -374,7 +379,7 @@ export interface ClassifiedAccount {
   employerMatchRate: number | null
   employerMatchCapRate: number | null
   // Annual raise rate applied to annualSalary for every future accumulation-phase year in the
-  // Bridge and Monte Carlo projections (see employerContributionInYear) -- a real employer match grows with salary, not just with
+  // Bridge and Monte Carlo projections (see contributionsInYear) -- a real employer match grows with salary, not just with
   // plan inflation. Null and 0 behave identically (flat salary, today's behavior), same
   // null-is-the-default convention as every other optional rate here.
   salaryColaRate: number | null
@@ -459,6 +464,9 @@ export interface FireAccountOverride {
   // elective-deferral limit above. See employerContributionSummary. A simple "match% up to cap% of
   // pay" model -- doesn't represent a tiered formula (e.g. "100% on the first 3%, 50% on the next
   // 2%"), which wasn't asked for and would need more than these two numbers.
+  // See ClassifiedAccount's doc comment. At most one is set.
+  contributionIncreaseRate?: number | null
+  contributionIncreaseAmount?: number | null
   annualSalary?: number
   employerMatchRate?: number
   employerMatchCapRate?: number
@@ -686,6 +694,7 @@ export interface FireConfig {
 // Conservative default planning horizon: assume the money needs to last to this age rather than
 // asking the user to estimate their own lifespan.
 export const DEFAULT_PLAN_TO_AGE = 100
+export const DEFAULT_INFLATION_MEAN = 0.03
 
 export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
   birthDate: null,
@@ -932,16 +941,23 @@ export function computeEmployerContribution(
   return Math.round(matchedBase * employerMatchRate)
 }
 
-// Function to work out one future year's employer contribution: the same formula, against a salary
-// grown by salaryColaRate since today. The one place this projection lives, so Bridge and Monte
-// Carlo can't disagree about it. The employee's own contribution stays flat.
-export function employerContributionInYear(
-  account: Pick<ClassifiedAccount, "annualSalary" | "employerMatchRate" | "employerMatchCapRate" | "salaryColaRate">,
-  employeeAnnualContribution: number,
+// Function to work out everything paid into an account in one future year: the employee's own
+// contribution after its yearly increases, plus the employer match on it, against a salary grown by
+// salaryColaRate. The one place this projection lives, so Bridge and Monte Carlo can't disagree.
+export function contributionsInYear(
+  account: Pick<ClassifiedAccount, "contributionIncreaseRate" | "contributionIncreaseAmount" | "annualSalary" | "employerMatchRate" | "employerMatchCapRate" | "salaryColaRate">,
+  annualContributionToday: number,
   yearsFromNow: number,
 ): number {
+  if (annualContributionToday <= 0) {
+    return 0
+  }
+  const employee =
+    account.contributionIncreaseAmount != null
+      ? annualContributionToday + account.contributionIncreaseAmount * 12 * yearsFromNow
+      : annualContributionToday * Math.pow(1 + (account.contributionIncreaseRate ?? 0), yearsFromNow)
   const salaryThisYear = account.annualSalary != null ? account.annualSalary * Math.pow(1 + (account.salaryColaRate ?? 0), yearsFromNow) : null
-  return computeEmployerContribution(salaryThisYear, account.employerMatchRate, account.employerMatchCapRate, employeeAnnualContribution)
+  return employee + computeEmployerContribution(salaryThisYear, account.employerMatchRate, account.employerMatchCapRate, employee)
 }
 
 export interface EmployerContributionSummary {
@@ -1072,10 +1088,11 @@ export function contributionLimitLines(type: AccountType, irsLimits: IrsLimits |
 // (most tests) can omit them.
 export function classifyAccounts(
   accounts: readonly Pick<Account, "id" | "name" | "offbudget">[],
-  config: Pick<FireConfig, "accounts">,
+  config: Pick<FireConfig, "accounts"> & { dashboard?: Pick<DashboardConfig, "monteCarloInflationMean"> },
   birthDate: string | null = null,
   irsLimits: IrsLimits | null = null,
 ): ClassifiedAccount[] {
+  const defaultContributionIncreaseRate = config.dashboard?.monteCarloInflationMean ?? DEFAULT_INFLATION_MEAN
   const resolvedContributions = resolveMonthlyContributions(config.accounts, birthDate, irsLimits, accounts)
 
   return accounts.map((account) => {
@@ -1107,6 +1124,8 @@ export function classifyAccounts(
         customReturnStdDev: override.customReturnStdDev ?? null,
         customWithdrawalTaxRate: override.customWithdrawalTaxRate ?? null,
         monthlyContribution: resolvedContributions.get(override.match) ?? null,
+        contributionIncreaseRate: override.contributionIncreaseAmount != null ? null : (override.contributionIncreaseRate ?? defaultContributionIncreaseRate),
+        contributionIncreaseAmount: override.contributionIncreaseAmount ?? null,
         ruleOf55SeparationAge: override.ruleOf55SeparationAge ?? null,
         earlyWithdrawalPenalty: override.earlyWithdrawalPenalty ?? false,
         seppMethod: override.seppMethod ?? null,
@@ -1139,6 +1158,8 @@ export function classifyAccounts(
         customReturnStdDev: null,
         customWithdrawalTaxRate: null,
         monthlyContribution: null,
+        contributionIncreaseRate: defaultContributionIncreaseRate,
+        contributionIncreaseAmount: null,
         ruleOf55SeparationAge: null,
         earlyWithdrawalPenalty: false,
         seppMethod: null,
@@ -1169,6 +1190,8 @@ export function classifyAccounts(
       customReturnStdDev: null,
       customWithdrawalTaxRate: null,
       monthlyContribution: null,
+      contributionIncreaseRate: defaultContributionIncreaseRate,
+      contributionIncreaseAmount: null,
       ruleOf55SeparationAge: null,
       earlyWithdrawalPenalty: false,
       seppMethod: null,
@@ -1282,6 +1305,15 @@ export function parseFireConfig(parsed: unknown, path: string): FireConfig {
     }
     if (override.customReturnStdDev != null && (typeof override.customReturnStdDev !== "number" || override.customReturnStdDev < 0)) {
       throw new Error(`Invalid config in ${path}: customReturnStdDev for "${override.match}" must be a non-negative number.`)
+    }
+    for (const field of ["contributionIncreaseRate", "contributionIncreaseAmount"] as const) {
+      const value = override[field]
+      if (value != null && (typeof value !== "number" || value < 0)) {
+        throw new Error(`Invalid config in ${path}: ${field} for "${override.match}" must be a non-negative number.`)
+      }
+    }
+    if (override.contributionIncreaseRate != null && override.contributionIncreaseAmount != null) {
+      throw new Error(`Invalid config in ${path}: "${override.match}" can have contributionIncreaseRate or contributionIncreaseAmount, not both.`)
     }
     if (override.rothBasis != null && (typeof override.rothBasis !== "number" || override.rothBasis < 0)) {
       throw new Error(`Invalid config in ${path}: rothBasis for "${override.match}" must be a non-negative number.`)

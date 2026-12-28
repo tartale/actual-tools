@@ -1,5 +1,5 @@
 import { addMonthsToDate, formatUsd } from "./actual-helpers.ts"
-import { employerContributionInYear, isPortfolioCategory } from "./fire-accounts.ts"
+import { contributionsInYear, isPortfolioCategory } from "./fire-accounts.ts"
 import type { ClassifiedAccount, TaxTreatment } from "./fire-accounts.ts"
 import { ALLOCATION_PRESET_RETURNS, EARLY_WITHDRAWAL_PENALTY_RATE, effectiveAccessAge, withdrawalTaxRateFor } from "./fire-dashboard.ts"
 import type { RetirementIncomeStream } from "./fire-dashboard.ts"
@@ -72,9 +72,12 @@ export interface BridgeAccount {
   balance: number
   accessAge: number | null
   annualContribution: number
+  // Same fields and meaning as ClassifiedAccount's own.
+  contributionIncreaseRate: number | null
+  contributionIncreaseAmount: number | null
   // Employer-match inputs, same fields and meaning as ClassifiedAccount's own -- null throughout
-  // for any account without an employer match configured, in which case employerContributionInYear
-  // returns 0 every year, same as today's behavior before these existed. Salary grows at
+  // for any account without an employer match configured, in which case contributionsInYear
+  // adds no match every year, same as today's behavior before these existed. Salary grows at
   // salaryColaRate every accumulation year (see the accumulation loop below); annualContribution
   // itself (the employee's own side) does not grow -- same flat-nominal treatment it's always had.
   annualSalary: number | null
@@ -434,7 +437,7 @@ export function projectAccountBalance(accounts: readonly BridgeAccount[], curren
   return accounts.reduce((total, account) => {
     let value = account.balance
     for (let age = currentAge; age < targetAge; age++) {
-      value = (value + account.annualContribution + employerContributionInYear(account, account.annualContribution, age - currentAge)) * (1 + account.returnMean)
+      value = (value + contributionsInYear(account, account.annualContribution, age - currentAge)) * (1 + account.returnMean)
     }
     return total + value
   }, 0)
@@ -589,7 +592,7 @@ export function simulateBridge(
 
     if (age < retirementAge) {
       accounts.forEach((account, index) => {
-        balances[index] = (balances[index] as number) + account.annualContribution + employerContributionInYear(account, account.annualContribution, age - currentAge)
+        balances[index] = (balances[index] as number) + contributionsInYear(account, account.annualContribution, age - currentAge)
       })
     } else {
       const reachable = accounts.map((account, index) => index).filter((index) => isAccessible(accounts[index] as BridgeAccount, age))
@@ -929,6 +932,8 @@ export function toBridgeAccounts(
           balance: basisPortion,
           accessAge: null,
           annualContribution: annualContributions.get(account.id) ?? 0,
+          contributionIncreaseRate: account.contributionIncreaseRate,
+          contributionIncreaseAmount: account.contributionIncreaseAmount,
           annualSalary: account.annualSalary,
           employerMatchRate: account.employerMatchRate,
           employerMatchCapRate: account.employerMatchCapRate,
@@ -952,6 +957,8 @@ export function toBridgeAccounts(
           balance: growthPortion,
           accessAge: effectiveAccessAge(account, retirementAge),
           annualContribution: 0,
+          contributionIncreaseRate: null,
+          contributionIncreaseAmount: null,
           annualSalary: null,
           employerMatchRate: null,
           employerMatchCapRate: null,
@@ -973,6 +980,8 @@ export function toBridgeAccounts(
         balance,
         accessAge: effectiveAccessAge(account, retirementAge),
         annualContribution: annualContributions.get(account.id) ?? 0,
+        contributionIncreaseRate: account.contributionIncreaseRate,
+        contributionIncreaseAmount: account.contributionIncreaseAmount,
         annualSalary: account.annualSalary,
         employerMatchRate: account.employerMatchRate,
         employerMatchCapRate: account.employerMatchCapRate,

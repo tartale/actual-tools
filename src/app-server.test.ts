@@ -401,7 +401,8 @@ describe("PATCH /api/retirement/accounts/:id", () => {
       body: JSON.stringify({
         type: "traditional-401k",
         customReturnMean: 0, // override traditional-401k's equity-80 default -- isolate the COLA effect from any return growth
-        monthlyContribution: 1_000_000, // $10,000/mo -> $120,000/yr, flat
+        monthlyContribution: 1_000_000, // $10,000/mo -> $120,000/yr
+        contributionIncreaseRate: 0, // ...flat
         annualSalary: 10_000_000, // $100,000/yr
         employerMatchRate: 1, // 100% match
         employerMatchCapRate: 0.04, // ...up to 4% of salary -- the actual binding constraint here
@@ -421,6 +422,20 @@ describe("PATCH /api/retirement/accounts/:id", () => {
     // $252,000 / 36.2 = $6,961.33... x 100 = 696,132.6 -> 696,133 cents -- strictly more than the
     // flat case above, proving salaryColaRate actually grows the employer match's contribution.
     expect(growingBody.accounts[0]?.seppAnnualAmount).toBe(696133)
+  })
+
+  it("defaults a contribution's annual increase to the Inflation setting, and keeps a rate and a dollar amount mutually exclusive", async () => {
+    const url = await boot({ accounts: [{ id: "a1", name: "Brokerage", offbudget: true, closed: false }] })
+    const patch = async (path: string, body: object) => {
+      const res = await fetch(`${url}api/retirement/${path}`, { method: "PATCH", body: JSON.stringify(body) })
+      const account = (await readJson<StateResponse>(res)).accounts[0]
+      return [account?.contributionIncreaseRate, account?.contributionIncreaseAmount]
+    }
+    expect(await patch("accounts/a1", { type: "brokerage", monthlyContribution: 50000 })).toEqual([0.03, null])
+    expect(await patch("plan", { monteCarloInflationMean: 0.04 })).toEqual([0.04, null])
+    expect(await patch("accounts/a1", { contributionIncreaseAmount: 2500 })).toEqual([null, 2500])
+    expect(await patch("accounts/a1", { contributionIncreaseRate: 0 })).toEqual([0, null])
+    expect(await patch("accounts/a1", { contributionIncreaseRate: null, contributionIncreaseAmount: null })).toEqual([0.04, null])
   })
 
   it("prunes an override whose account has since closed", async () => {

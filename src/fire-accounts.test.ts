@@ -12,6 +12,7 @@ import {
   classifyByHeuristic,
   combinedAnnualAdditionsLimit,
   computeEmployerContribution,
+  contributionsInYear,
   contributionLimitLines,
   DEFAULT_DASHBOARD_CONFIG,
   DEFAULT_PLAN_TO_AGE,
@@ -742,6 +743,8 @@ describe("loadClassifiedAccounts", () => {
         annualSalary: null,
         employerMatchRate: null,
         employerMatchCapRate: null,
+        contributionIncreaseRate: 0.03,
+        contributionIncreaseAmount: null,
         salaryColaRate: null,
         hsaCoverage: null,
         hsaWithdrawalRestriction: null,
@@ -839,6 +842,30 @@ describe("combinedAnnualAdditionsLimit", () => {
 
   it("uses the larger 60-63 catch-up, not the 50+ one", () => {
     expect(combinedAnnualAdditionsLimit(61, IRS_LIMITS)).toBe(7200000 + 1125000)
+  })
+})
+
+describe("contributionsInYear", () => {
+  const none = { contributionIncreaseRate: null, contributionIncreaseAmount: null, annualSalary: null, employerMatchRate: null, employerMatchCapRate: null, salaryColaRate: null }
+
+  it("compounds a percentage increase", () => {
+    const account = { ...none, contributionIncreaseRate: 0.05 }
+    expect([0, 1, 2].map((year) => contributionsInYear(account, 6000_00, year))).toEqual([6000_00, 6300_00, 6615_00])
+  })
+
+  it("adds a dollar increase to the monthly figure each year", () => {
+    const account = { ...none, contributionIncreaseAmount: 25_00 }
+    expect([0, 1, 2].map((year) => contributionsInYear(account, 6000_00, year))).toEqual([6000_00, 6300_00, 6600_00])
+  })
+
+  it("matches the increased contribution, not today's", () => {
+    // $4,000 is under the $5,000 cap today; doubled, it is over it.
+    const account = { ...none, contributionIncreaseRate: 1, annualSalary: 100000_00, employerMatchRate: 0.5, employerMatchCapRate: 0.05 }
+    expect([0, 1].map((year) => contributionsInYear(account, 4000_00, year))).toEqual([4000_00 + 2000_00, 8000_00 + 2500_00])
+  })
+
+  it("never starts a contribution that isn't there", () => {
+    expect(contributionsInYear({ ...none, contributionIncreaseAmount: 25_00 }, 0, 5)).toBe(0)
   })
 })
 
@@ -991,6 +1018,8 @@ describe("portfolioAccounts", () => {
       annualSalary: null,
       employerMatchRate: null,
       employerMatchCapRate: null,
+      contributionIncreaseRate: null,
+      contributionIncreaseAmount: null,
       salaryColaRate: null,
       hsaCoverage: null,
       hsaWithdrawalRestriction: null,

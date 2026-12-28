@@ -632,7 +632,12 @@ drives everything else about the account, and which fields even show up:
   Roth IRA share another) — recomputed from your current age and
   `irs-limits.json` on every read, so it never goes stale as limits update
   each tax year or as you cross the 50 and 60–63 catch-up tiers. At most
-  one account per limit group can be **Max** at a time. **Expected
+  one account per limit group can be **Max** at a time. **Annual
+  increase** sets how much the contribution goes up each year, as a
+  percentage or as dollars added to the monthly figure; it defaults to
+  your Inflation (mean) setting, and 0 keeps the contribution flat. Both
+  charts use it, and an employer match is worked out on the increased
+  amount. Future IRS limits aren't applied to it. **Expected
   return/Volatility** are shown right below Allocation, pre-filled with
   whatever the chosen preset implies — override either one independently
   to assume a different real return for this specific account without
