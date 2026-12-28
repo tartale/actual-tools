@@ -2823,7 +2823,8 @@ function renderFinding(finding) {
 function renderSummaryStats(result) {
   const container = document.getElementById("summaryTiles")
   container.querySelectorAll(".tile-dynamic").forEach((el) => el.remove())
-  const tiles = [{ label: "Projected Expenses", value: `${moneySpan(result.annualSpend)}/yr` }]
+  const additions = result.currentExpenses.additions.map((a) => `${escapeHtml(a.name)} ${a.annualAmount > 0 ? "+" : ""}${moneyHtml(usdCompact(a.annualAmount))}`).join(", ")
+  const tiles = [{ label: "Projected Expenses", value: `${moneySpan(result.currentExpenses.total)}/yr${additions ? ` <span class="tile-note">(incl. ${additions})</span>` : ""}` }]
   // Issue #67 -- the earliest age (currentAge through planToAge) the Bridge check actually funds
   // every year, found by scanning every age in that range (see earliestViableRetirementAge's own
   // doc comment in fire-analysis.ts), not just the user's own candidate retirementAges below. A

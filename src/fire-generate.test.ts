@@ -147,6 +147,16 @@ describe("checkDashboard in file mode (actualConfig: null)", () => {
     expect(payoffAge).toBeLessThan(withDepletion as number)
   })
 
+  it("counts planned expense changes in today's expenses only once they've started", async () => {
+    const dataSource = fileAccountDataSource("accounts.csv", "name,balance\nBrokerage,500000.00\n")
+    const accounts = classifyAccounts(await dataSource.fetchAccounts(), { accounts: [] }, "1970-01-01", null)
+    const change = (name: string, annualAmount: number, startAge: number, endAge: number | null) => ({ id: name, name, annualAmount, startAge, endAge, inflate: true })
+    const expenseAdjustments = [change("Tuition", 5000_00, 50, 55), change("Downsize", -3000_00, 55, null), change("Travel", 9000_00, 56, null), change("Daycare", 8000_00, 40, 54)]
+    const { currentExpenses, bridgeResults } = await checkDashboard(null, dataSource, accounts, { ...baseOptions, expenseAdjustments, fileModeSpend: { annualSpend: 60000_00, basis: null } })
+    expect(currentExpenses).toEqual({ total: 62000_00, additions: [{ name: "Tuition", annualAmount: 5000_00 }, { name: "Downsize", annualAmount: -3000_00 }] })
+    expect(bridgeResults[0]?.timeline[0]?.projectedSpend).toBe(currentExpenses.total)
+  })
+
   describe("a loan payment", () => {
     // $60,000 at 0%, $1,000/mo plus $1,000/mo extra principal in one case: payoff in 5 years (or 2.5).
     const run = async (loan: { mortgagePaymentInExpenses?: boolean; mortgageExtraPrincipal?: number } | null) => {
@@ -170,12 +180,13 @@ describe("checkDashboard in file mode (actualConfig: null)", () => {
       timeline.slice(0, 15).forEach((point, year) => {
         expect(result.monteCarloResults[0]?.percentileBands[year]?.p50).toBeCloseTo(point.accessibleBalance, -2)
       })
-      return { spend: timeline.map((point) => Math.round((point.projectedSpend ?? 0) / 100)), payoff: result.debtPayoffs[0] }
+      return { spend: timeline.map((point) => Math.round((point.projectedSpend ?? 0) / 100)), payoff: result.debtPayoffs[0], current: result.currentExpenses }
     }
     const inflated = (amount: number, year: number) => Math.round(amount * 1.03 ** year)
 
     it("already in expenses stays flat until payoff, then drops out", async () => {
-      const { spend, payoff } = await run({})
+      const { spend, payoff, current } = await run({})
+      expect(current).toEqual({ total: 60000_00, additions: [] })
       expect(payoff).toMatchObject({ payoffAge: 60, monthlyAmount: 1000_00 })
       expect(spend[0]).toBe(60000)
       expect(spend[4]).toBe(inflated(48000, 4) + 12000)
@@ -183,7 +194,8 @@ describe("checkDashboard in file mode (actualConfig: null)", () => {
     })
 
     it("not in expenses is added on top until payoff, then stops", async () => {
-      const { spend } = await run({ mortgagePaymentInExpenses: false })
+      const { spend, current } = await run({ mortgagePaymentInExpenses: false })
+      expect(current).toEqual({ total: 72000_00, additions: [{ name: "Mortgage", annualAmount: 12000_00 }] })
       expect(spend[0]).toBe(72000)
       expect(spend[4]).toBe(inflated(60000, 4) + 12000)
       expect(spend[5]).toBe(inflated(60000, 5))
