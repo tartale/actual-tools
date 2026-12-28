@@ -424,6 +424,20 @@ describe("PATCH /api/retirement/accounts/:id", () => {
     expect(growingBody.accounts[0]?.seppAnnualAmount).toBe(696133)
   })
 
+  it("keeps a cost basis on taxable accounts only, and allows a real zero", async () => {
+    const url = await boot({ accounts: [{ id: "a1", name: "Brokerage", offbudget: true, closed: false }] })
+    const patch = async (body: object) => {
+      const res = await fetch(`${url}api/retirement/accounts/a1`, { method: "PATCH", body: JSON.stringify(body) })
+      return res.status === 200 ? (await readJson<StateResponse>(res)).accounts[0]?.costBasis : res.status
+    }
+    expect(await patch({ type: "brokerage" })).toBeNull()
+    expect(await patch({ costBasis: 60000_00 })).toBe(60000_00)
+    expect(await patch({ costBasis: 0 })).toBe(0)
+    expect(await patch({ costBasis: -1 })).toBe(400)
+    expect(await patch({ costBasis: 60000_00, type: "savings" })).toBe(60000_00)
+    expect(await patch({ type: "traditional-401k" })).toBeNull()
+  })
+
   it("counts a debt payment as already in expenses unless told otherwise", async () => {
     const url = await boot({ accounts: [{ id: "a1", name: "Mortgage", offbudget: true, closed: false }] })
     const patch = async (body: object) => {

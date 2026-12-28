@@ -1249,6 +1249,18 @@ function renderAccounts() {
             <input type="number" min="0" step="0.5" data-field="customWithdrawalTaxRate" value="${account.customWithdrawalTaxRate != null ? account.customWithdrawalTaxRate * 100 : ""}" placeholder="auto (${Math.round(account.defaultWithdrawalTaxRate * 100)}%)">
           </div>
         </div>
+        ${account.type === "brokerage" || account.type === "savings" ? `
+        <div class="field">
+          <label>Cost basis<button type="button" class="help-icon" data-help="Optional. What you've paid into this account in total, including reinvested dividends -- your brokerage statement usually shows it. For savings, enter the full balance.&#10;&#10;When set, the withdrawal tax rate applies only to the gain in each withdrawal, and that gain counts as income in the MAGI and ACA estimates. New contributions are added to it for you.&#10;&#10;Left blank, the rate applies to the whole withdrawal and no gain is counted as income.&#10;&#10;Monte Carlo uses the share of gains expected at retirement throughout; Bridge works it out each year.">?</button></label>
+          <div class="input-affix prefix-dollar">
+            <input type="text" inputmode="decimal" data-field="costBasis" value="${formatMoneyInputValue(account.costBasis)}" placeholder="not entered">
+          </div>
+        </div>
+        <div class="derived">${
+          account.costBasis == null
+            ? "Tax applies to the whole withdrawal until a cost basis is entered."
+            : `About ${Math.round(100 * (account.balance > 0 ? Math.max(0, 1 - account.costBasis / account.balance) : 0))}% of this account is gains; only that part is taxed.`
+        }</div>` : ""}
         <div class="field full ${account.accessAge !== null ? "" : "hidden"}">
           <label class="checkbox-label"><input type="checkbox" data-field="earlyWithdrawalPenalty" ${account.earlyWithdrawalPenalty ? "checked" : ""}> Accept the 10% early withdrawal penalty for full access now, instead of waiting for age ${account.accessAge}<button type="button" class="help-icon" data-help="IRC §72(t): an early distribution from a qualified retirement plan owes an extra 10% on top of ordinary income tax. Enabling this makes the account fully accessible right away in the Bridge check, at that extra cost for any year before its normal access age.">?</button></label>
         </div>
@@ -1451,6 +1463,13 @@ function renderAccounts() {
       attachMoneyFormatting(hsaMedicalExpenseInput)
       hsaMedicalExpenseInput.addEventListener("moneycommit", (e) => {
         runExclusive(() => patchAccount(account.id, { hsaAnnualMedicalExpense: parseMoneyInputCents(e.target.value) }))
+      })
+    }
+    const costBasisInput = row.querySelector("input[data-field='costBasis']")
+    if (costBasisInput) {
+      attachMoneyFormatting(costBasisInput)
+      costBasisInput.addEventListener("moneycommit", (e) => {
+        runExclusive(() => patchAccount(account.id, { costBasis: parseMoneyInputCents(e.target.value) }))
       })
     }
     const rothBasisInput = row.querySelector("input[data-field='rothBasis']")

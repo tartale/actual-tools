@@ -118,6 +118,9 @@ export interface MagiEstimate {
   // withdrawals, a Roth conversion (taxable in its own conversion year even though it never leaves
   // the portfolio), and pension income.
   otherOrdinaryIncome: number
+  // Long-term gains from selling taxable investments. Part of MAGI, but taxed at their own rates, so
+  // left out of taxableIncome and every rate below.
+  realizedGains: number
   magi: number
   taxableIncome: number
   federalTax: number
@@ -131,23 +134,26 @@ export interface MagiEstimate {
 // simulateBridge's withdrawal gross-up actually needs applied to a NEW dollar of withdrawal --
 // marginalRate, not the blended rate on income already committed -- see marginalRateFor.
 export function estimateMagi(
-  income: { grossTaxDeferredWithdrawal: number; rothConversionAmount: number; pensionIncome: number; socialSecurityBenefit: number },
+  income: { grossTaxDeferredWithdrawal: number; rothConversionAmount: number; pensionIncome: number; socialSecurityBenefit: number; realizedGains?: number },
   filingStatus: FilingStatus,
   table: FederalTaxBrackets,
 ): MagiEstimate {
   const otherOrdinaryIncome = income.grossTaxDeferredWithdrawal + income.rothConversionAmount + income.pensionIncome
-  const taxableSS = taxableSocialSecurity(income.socialSecurityBenefit, otherOrdinaryIncome, filingStatus)
-  const magi = otherOrdinaryIncome + taxableSS
-  const taxableIncome = Math.max(0, magi - table.standardDeduction[filingStatus])
+  const realizedGains = income.realizedGains ?? 0
+  const taxableSS = taxableSocialSecurity(income.socialSecurityBenefit, otherOrdinaryIncome + realizedGains, filingStatus)
+  const ordinaryIncome = otherOrdinaryIncome + taxableSS
+  const magi = ordinaryIncome + realizedGains
+  const taxableIncome = Math.max(0, ordinaryIncome - table.standardDeduction[filingStatus])
   const federalTax = federalTaxOwed(taxableIncome, filingStatus, table)
   return {
     socialSecurityBenefit: income.socialSecurityBenefit,
     taxableSocialSecurity: taxableSS,
     otherOrdinaryIncome,
+    realizedGains,
     magi,
     taxableIncome,
     federalTax,
-    effectiveRate: magi > 0 ? federalTax / magi : 0,
+    effectiveRate: ordinaryIncome > 0 ? federalTax / ordinaryIncome : 0,
     marginalRate: marginalRateFor(taxableIncome, filingStatus, table),
   }
 }

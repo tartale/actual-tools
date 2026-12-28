@@ -215,6 +215,7 @@ interface AccountState {
   mortgagePayoffAge: number | null
   // roth-ira only; null means "not entered." See ClassifiedAccount's doc comment.
   rothBasis: number | null
+  costBasis: number | null
   // Position in the "drain pots in order" withdrawal strategy; null means unset. See
   // ClassifiedAccount's doc comment. The client only offers drag-to-reorder while the plan's
   // withdrawal strategy is "sequential" -- reordering has no effect on any other strategy.
@@ -398,6 +399,7 @@ async function buildStateFromConfig(
       mortgagePayoff,
       mortgagePayoffAge,
       rothBasis: account.rothBasis,
+      costBasis: account.costBasis,
       withdrawalOrder: account.withdrawalOrder,
     }
   })
@@ -724,6 +726,7 @@ function applyAccountPatch(
   applyPositiveOrNull("mortgageBalanceAsOf", "mortgageBalanceAsOf", "allow")
   applyPositiveOrNull("mortgageExtraPrincipal", "mortgageExtraPrincipal")
   applyPositiveOrNull("rothBasis", "rothBasis")
+  applyPositiveOrNull("costBasis", "costBasis", "allow")
 
   if ("mortgageInterestRate" in patch) {
     const value = patch.mortgageInterestRate

@@ -81,6 +81,8 @@ export interface BridgeAccount {
   balance: number
   accessAge: number | null
   annualContribution: number
+  // Same field and meaning as ClassifiedAccount's own, as of today.
+  costBasis: number | null
   // Same fields and meaning as ClassifiedAccount's own.
   contributionIncreaseRate: number | null
   contributionIncreaseAmount: number | null
@@ -298,9 +300,30 @@ export function allocateWithdrawal(
 // inside simulateBridge's own withdrawal-phase loop, and again by fire-generate.ts's MAGI/ACA
 // estimate (see allocateWithdrawal above), which needs the SAME per-account rate at a given age to
 // stay consistent with what simulateBridge itself would actually do.
-export function withdrawalTaxRateAt(account: BridgeAccount, age: number): number {
+//
+// gainShare is how much of the account's balance is gain rather than cost basis (see gainShareOf);
+// only the gain is taxed. 1, the whole withdrawal, for an account with no cost basis set.
+export function withdrawalTaxRateAt(account: BridgeAccount, age: number, gainShare = 1): number {
   const penalty = account.earlyWithdrawalPenaltyUntilAge != null && age < account.earlyWithdrawalPenaltyUntilAge ? EARLY_WITHDRAWAL_PENALTY_RATE : 0
-  return account.withdrawalTaxRate + penalty
+  return account.withdrawalTaxRate * gainShare + penalty
+}
+
+// Function to work out how much of a balance is gain rather than what was paid in. Nothing is, once
+// a fall in value has left the balance below its basis.
+function gainShareOf(balance: number, costBasis: number | null): number {
+  if (costBasis == null) return 1
+  return balance > 0 ? Math.max(0, 1 - costBasis / balance) : 0
+}
+
+// Function to project an account's gain share forward to targetAge: contributions raise the basis,
+// growth doesn't. For Monte Carlo, whose engine takes one fixed tax rate per account.
+export function projectedGainShare(account: BridgeAccount, currentAge: number, targetAge: number): number {
+  let costBasis = account.costBasis
+  if (costBasis == null) return 1
+  for (let age = currentAge; age < targetAge; age++) {
+    costBasis += contributionsInYear(account, account.annualContribution, age - currentAge)
+  }
+  return gainShareOf(projectAccountBalance([account], currentAge, targetAge), costBasis)
 }
 
 // Balances are whole cents, but the proportional split across pots is floating-point, so a year's
@@ -381,6 +404,8 @@ export interface BridgeYear {
   // isTaxDeferred inverted -- set (or left undefined) at exactly the same points, for exactly the
   // same reasons.
   grossNonTaxDeferredWithdrawal?: number
+  // How much of this year's withdrawals was gain, from accounts with a cost basis set.
+  realizedGains?: number
   // Gross dollars moved from a tax-deferred account into a Roth one THIS year (a same-owner
   // internal transfer, not a withdrawal -- the money never leaves the portfolio, and moves
   // dollar-for-dollar with no withdrawalTaxRate applied, the same "doesn't gross up for the tax
@@ -471,7 +496,8 @@ export function simulateBridge(
   // simulateBridge has no notion of WHY a cap might be wanted (a %FPL/MAGI ceiling, in
   // fire-generate.ts's one caller) -- undefined (the default), or the callback returning null for
   // a given age, both mean that year passes null through, today's behavior unchanged.
-  taxDeferredWithdrawalCapAt?: (age: number) => number | null,
+  // Takes the year's realized gains, which use up part of the same MAGI ceiling.
+  taxDeferredWithdrawalCapAt?: (age: number, realizedGains: number) => number | null,
   // Called once per withdrawal-phase year, after that year's real withdrawal is known, to get the
   // desired GROSS Roth-conversion amount for the year (issue #29's ACA subsidy floor -- keep MAGI
   // at or above a target once non-taxable/pension/SS alone would otherwise land it under). Takes
@@ -481,7 +507,7 @@ export function simulateBridge(
   // taxDeferredWithdrawalCapAt above. simulateBridge clamps the returned amount to whatever
   // tax-deferred balance is actually reachable that year; undefined (the default), or the callback
   // returning 0, both mean no conversion happens.
-  rothConversionAmountAt?: (age: number, grossTaxDeferredWithdrawal: number) => number,
+  rothConversionAmountAt?: (age: number, grossTaxDeferredWithdrawal: number, realizedGains: number) => number,
   // Called once per year (accumulation and withdrawal phases alike -- a known future expense
   // change is just as real before retirement as after) to get that age's own net effect of every
   // configured ExpenseAdjustment, split the same way annualSpend/incomeStreams already are:
@@ -509,6 +535,7 @@ export function simulateBridge(
   hsaWithdrawalCapAt?: (age: number) => ReadonlyMap<string, number>,
 ): BridgeResult {
   const balances = accounts.map((account) => account.balance)
+  const costBases = accounts.map((account) => account.costBasis)
   // Every account's own current balance, keyed by id -- snapshotted onto each BridgeYear alongside
   // the aggregate accessible/locked split (see BridgeYear's own balancesByAccountId doc comment).
   const balancesByAccountId = (): Record<string, number> => Object.fromEntries(accounts.map((account, index) => [account.id, balances[index] as number]))
@@ -601,7 +628,10 @@ export function simulateBridge(
 
     if (age < retirementAge) {
       accounts.forEach((account, index) => {
-        balances[index] = (balances[index] as number) + contributionsInYear(account, account.annualContribution, age - currentAge)
+        const contributed = contributionsInYear(account, account.annualContribution, age - currentAge)
+        balances[index] = (balances[index] as number) + contributed
+        const costBasis = costBases[index]
+        if (costBasis != null) costBases[index] = costBasis + contributed
       })
     } else {
       const reachable = accounts.map((account, index) => index).filter((index) => isAccessible(accounts[index] as BridgeAccount, age))
@@ -633,15 +663,29 @@ export function simulateBridge(
       // See allocateWithdrawal's own doc comment -- proportional (today's long-standing default) or
       // sequential (drain pots in withdrawalOrder), depending on whether any reachable account has
       // an order set.
-      const taxDeferredCap = taxDeferredWithdrawalCapAt != null ? taxDeferredWithdrawalCapAt(age) : null
-      const allocation = allocateWithdrawal(
-        unrestrictedIdx.map((index) => {
-          const account = accounts[index] as BridgeAccount
-          return { balance: balances[index] as number, withdrawalTaxRate: withdrawalTaxRateAt(account, age), withdrawalOrder: account.withdrawalOrder, isTaxDeferred: account.isTaxDeferred }
-        }),
-        remainingSpend,
-        taxDeferredCap,
-      )
+      const gainShares = unrestrictedIdx.map((index) => gainShareOf(balances[index] as number, costBases[index] ?? null))
+      const withdrawable = unrestrictedIdx.map((index, position) => {
+        const account = accounts[index] as BridgeAccount
+        return { balance: balances[index] as number, withdrawalTaxRate: withdrawalTaxRateAt(account, age, gainShares[position]), withdrawalOrder: account.withdrawalOrder, isTaxDeferred: account.isTaxDeferred }
+      })
+      const allocateGiven = (gains: number) => allocateWithdrawal(withdrawable, remainingSpend, taxDeferredWithdrawalCapAt != null ? taxDeferredWithdrawalCapAt(age, gains) : null)
+      // Only an account with a cost basis says how much of a withdrawal is gain.
+      const gainsFrom = ({ grossByIndex }: WithdrawalAllocation) =>
+        unrestrictedIdx.reduce((sum, index, position) => sum + (costBases[index] != null ? (grossByIndex[position] as number) * (gainShares[position] as number) : 0), 0)
+      // The cap depends on the gains, and the gains on how much the cap pushes onto taxable
+      // accounts, so repeat until they agree. Each round can only lower the cap and raise the gains,
+      // by less each time, so this settles -- in a handful of rounds unless nearly all of it is gain.
+      let allocation = allocateGiven(0)
+      let realizedGains = gainsFrom(allocation)
+      if (taxDeferredWithdrawalCapAt != null && realizedGains > 0) {
+        for (let round = 0; round < 200; round++) {
+          allocation = allocateGiven(realizedGains)
+          const settled = gainsFrom(allocation)
+          const change = Math.abs(settled - realizedGains)
+          realizedGains = settled
+          if (change < 1) break
+        }
+      }
       if (allocation.totalNetCapacity < remainingSpend - FUNDING_TOLERANCE_CENTS) {
         recordDepletion(age)
         break
@@ -657,12 +701,16 @@ export function simulateBridge(
         thisYearBridge.grossNonTaxDeferredWithdrawal =
           unrestrictedIdx.reduce((sum, index, position) => sum + ((accounts[index] as BridgeAccount).isTaxDeferred ? 0 : (allocation.grossByIndex[position] as number)), 0) +
           Object.values(hsaWithdrawalsByAccountId).reduce((sum, draw) => sum + draw, 0)
+        thisYearBridge.realizedGains = realizedGains
         thisYearBridge.withdrawalsByAccountId = {
           ...hsaWithdrawalsByAccountId,
           ...Object.fromEntries(unrestrictedIdx.map((index, position) => [(accounts[index] as BridgeAccount).id, allocation.grossByIndex[position] as number])),
         }
       }
       unrestrictedIdx.forEach((index, position) => {
+        const costBasis = costBases[index]
+        const balance = balances[index] as number
+        if (costBasis != null && balance > 0) costBases[index] = costBasis * (1 - (allocation.grossByIndex[position] as number) / balance)
         balances[index] = (balances[index] as number) - (allocation.grossByIndex[position] as number)
       })
 
@@ -677,7 +725,7 @@ export function simulateBridge(
       // withdrawal, so a Roth account that's still locked for withdrawal purposes can still
       // receive one.
       if (thisYearBridge != null && rothConversionAmountAt != null) {
-        const desiredConversion = rothConversionAmountAt(age, thisYearBridge.grossTaxDeferredWithdrawal ?? 0)
+        const desiredConversion = rothConversionAmountAt(age, thisYearBridge.grossTaxDeferredWithdrawal ?? 0, realizedGains)
         if (desiredConversion > 0) {
           const taxDeferredSourceIdx = reachable.filter((index) => (accounts[index] as BridgeAccount).isTaxDeferred)
           const rothDestIdx = accounts.map((_, index) => index).filter((index) => (accounts[index] as BridgeAccount).taxTreatment === "tax-free")
@@ -787,8 +835,8 @@ export function earliestViableRetirementAge(
   annualSpend: number,
   inflationMean: number,
   incomeStreams: readonly RetirementIncomeStream[] = [],
-  taxDeferredWithdrawalCapAt?: (age: number) => number | null,
-  rothConversionAmountAt?: (age: number, grossTaxDeferredWithdrawal: number) => number,
+  taxDeferredWithdrawalCapAt?: (age: number, realizedGains: number) => number | null,
+  rothConversionAmountAt?: (age: number, grossTaxDeferredWithdrawal: number, realizedGains: number) => number,
   expenseAdjustmentAt?: (age: number) => { inflating: number; fixed: number },
   hsaWithdrawalCapAt?: (age: number) => ReadonlyMap<string, number>,
 ): number | null {
@@ -844,8 +892,9 @@ export function magiFinding(
   // it here; this function only ever formats a ratio, never decides what the guideline is worth at
   // a given age.
   aca: { targetGuideline: number } | null,
+  realizedGains = 0,
 ): Finding {
-  const estimate = estimateMagi({ grossTaxDeferredWithdrawal, rothConversionAmount, pensionIncome, socialSecurityBenefit }, filingStatus, table)
+  const estimate = estimateMagi({ grossTaxDeferredWithdrawal, rothConversionAmount, pensionIncome, socialSecurityBenefit, realizedGains }, filingStatus, table)
   const marginalPct = Math.round(estimate.marginalRate * 1000) / 10
   const effectivePct = Math.round(estimate.effectiveRate * 1000) / 10
   const fplNote = aca ? ` (${Math.round((estimate.magi / aca.targetGuideline) * 1000) / 10}% FPL)` : ""
@@ -856,6 +905,7 @@ export function magiFinding(
       `${formatUsd(grossTaxDeferredWithdrawal)} tax-deferred, ${formatUsd(pensionIncome)} pension, ${formatUsd(estimate.taxableSocialSecurity)} taxable Social Security -- taxable income ${formatUsd(estimate.taxableIncome)} after the standard deduction.`,
       // Only shown when it actually happened -- most plans never set the ACA floor this exists for.
       ...(rothConversionAmount > 0 ? [`Includes a ${formatUsd(rothConversionAmount)} Roth conversion to keep MAGI at the ACA subsidy floor.`] : []),
+      ...(realizedGains > 0 ? [`MAGI includes ${formatUsd(realizedGains)} of investment gains, which are taxed at their own rate rather than in this bracket.`] : []),
       "A rough estimate, not a line from Form 1040: excludes still-locked accounts, doesn't gross up for the tax itself.",
     ],
   }
@@ -941,6 +991,7 @@ export function toBridgeAccounts(
           balance: basisPortion,
           accessAge: null,
           annualContribution: annualContributions.get(account.id) ?? 0,
+          costBasis: null,
           contributionIncreaseRate: account.contributionIncreaseRate,
           contributionIncreaseAmount: account.contributionIncreaseAmount,
           annualSalary: account.annualSalary,
@@ -966,6 +1017,7 @@ export function toBridgeAccounts(
           balance: growthPortion,
           accessAge: effectiveAccessAge(account, retirementAge),
           annualContribution: 0,
+          costBasis: null,
           contributionIncreaseRate: null,
           contributionIncreaseAmount: null,
           annualSalary: null,
@@ -989,6 +1041,7 @@ export function toBridgeAccounts(
         balance,
         accessAge: effectiveAccessAge(account, retirementAge),
         annualContribution: annualContributions.get(account.id) ?? 0,
+        costBasis: account.costBasis,
         contributionIncreaseRate: account.contributionIncreaseRate,
         contributionIncreaseAmount: account.contributionIncreaseAmount,
         annualSalary: account.annualSalary,
