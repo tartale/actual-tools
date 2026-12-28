@@ -414,6 +414,10 @@ export interface ClassifiedAccount {
   // an always-accessible and a locked portion; deliberately NOT threaded into the Monte Carlo
   // dashboard widget Actual itself simulates -- see toBridgeAccounts's own doc comment for why.
   rothBasis: number | null
+  // Taxable accounts only (brokerage/savings), in cents: what was paid in, which comes back out
+  // untaxed. With it set, withdrawalTaxRate applies to the gain in each withdrawal; null applies it
+  // to the whole withdrawal.
+  costBasis: number | null
   // Where this account's pot sits in the "drain pots in order" (sequential) withdrawal strategy --
   // Actual's own simulation engine drains pots in exactly the order the pots array lists them
   // (monteCarloSimulation.ts's drainOrder), so this is the one thing that array order encodes.
@@ -500,6 +504,8 @@ export interface FireAccountOverride {
   mortgagePaymentInExpenses?: boolean
   // See ClassifiedAccount's doc comment -- only meaningful for roth-ira.
   rothBasis?: number | null
+  // See ClassifiedAccount's doc comment.
+  costBasis?: number | null
   // See ClassifiedAccount's doc comment -- only meaningful for the "sequential" withdrawal strategy.
   withdrawalOrder?: number | null
 }
@@ -1153,6 +1159,7 @@ export function classifyAccounts(
         mortgageExtraPrincipal: override.mortgageExtraPrincipal ?? null,
         mortgagePaymentInExpenses: override.mortgagePaymentInExpenses ?? true,
         rothBasis: override.rothBasis ?? null,
+        costBasis: defaults.taxTreatment === "taxable" ? (override.costBasis ?? null) : null,
         withdrawalOrder: override.withdrawalOrder ?? null,
         source: "override" as const,
       }
@@ -1188,6 +1195,7 @@ export function classifyAccounts(
         mortgageExtraPrincipal: null,
         mortgagePaymentInExpenses: true,
         rothBasis: null,
+        costBasis: null,
         withdrawalOrder: null,
         source: "heuristic" as const,
       }
@@ -1221,6 +1229,7 @@ export function classifyAccounts(
       mortgageExtraPrincipal: null,
       mortgagePaymentInExpenses: true,
       rothBasis: null,
+      costBasis: null,
       withdrawalOrder: null,
       source: "default" as const,
     }
@@ -1325,6 +1334,9 @@ export function parseFireConfig(parsed: unknown, path: string): FireConfig {
     }
     if (override.contributionIncreaseRate != null && override.contributionIncreaseAmount != null) {
       throw new Error(`Invalid config in ${path}: "${override.match}" can have contributionIncreaseRate or contributionIncreaseAmount, not both.`)
+    }
+    if (override.costBasis != null && (typeof override.costBasis !== "number" || override.costBasis < 0)) {
+      throw new Error(`Invalid config in ${path}: costBasis for "${override.match}" must be a non-negative number.`)
     }
     if (override.rothBasis != null && (typeof override.rothBasis !== "number" || override.rothBasis < 0)) {
       throw new Error(`Invalid config in ${path}: rothBasis for "${override.match}" must be a non-negative number.`)

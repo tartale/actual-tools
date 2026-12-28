@@ -40,6 +40,7 @@ function account(overrides: Partial<ClassifiedAccount> & Pick<ClassifiedAccount,
     mortgageExtraPrincipal: null,
     mortgagePaymentInExpenses: true,
     rothBasis: null,
+    costBasis: null,
     customWithdrawalTaxRate: null,
     withdrawalOrder: null,
     source: "heuristic",
@@ -160,5 +161,20 @@ describe("contributions stop at the retirement age", () => {
     const bridge = simulateBridge(toBridgeAccounts([a1], balances, new Map([["a1", 12 * 1_000_00]]), 63), 60, 63, 70, 0, 0.03)
     const end = bridge.timeline.at(-1)
     expect((end?.accessibleBalance ?? 0) + (end?.lockedBalance ?? 0)).toBeCloseTo(100_000_00 + contributed, 0)
+  })
+})
+
+describe("cost basis", () => {
+  it("taxes the same share of a withdrawal in Monte Carlo and Bridge", () => {
+    const a1 = account({ id: "a1", type: "brokerage", category: "investment-taxable", taxTreatment: "taxable", allocationPreset: "cash", customReturnMean: 0, customReturnStdDev: 0, costBasis: 600_000_00 })
+    const balances = new Map([["a1", 1_000_000_00]])
+    const run = (accounts: ClassifiedAccount[]) => {
+      const monteCarlo = runRetirementMonteCarlo(accounts, balances, 60, 60, 70, 50_000_00, { ...MONTE_CARLO_ASSUMPTIONS, inflationMean: null, simulationCount: 10 })
+      const bridge = simulateBridge(toBridgeAccounts(accounts, balances, new Map(), 60), 60, 60, 70, 50_000_00, 0)
+      expect(monteCarlo.percentileBands.at(-1)?.p50).toBeCloseTo(bridge.timeline.at(-1)?.accessibleBalance ?? 0, -2)
+      return bridge.timeline.at(-1)?.accessibleBalance ?? 0
+    }
+    expect(run([a1])).toBeCloseTo(1_000_000_00 - (10 * 50_000_00) / (1 - 0.15 * 0.4), -2)
+    expect(run([{ ...a1, costBasis: null }])).toBeCloseTo(1_000_000_00 - (10 * 50_000_00) / (1 - 0.15), -2)
   })
 })

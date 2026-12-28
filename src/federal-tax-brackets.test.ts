@@ -160,6 +160,18 @@ describe("estimateMagi", () => {
     expect(est.marginalRate).toBe(0.22)
   })
 
+  it("counts investment gains in MAGI and Social Security's taxability, but not in the ordinary brackets", () => {
+    const income = { grossTaxDeferredWithdrawal: 20000_00, rothConversionAmount: 0, pensionIncome: 0, socialSecurityBenefit: 0 }
+    const without = estimateMagi(income, "single", TABLE)
+    const withGains = estimateMagi({ ...income, realizedGains: 30000_00 }, "single", TABLE)
+    expect(withGains.magi).toBe(without.magi + 30000_00)
+    expect([withGains.taxableIncome, withGains.federalTax, withGains.effectiveRate]).toEqual([without.taxableIncome, without.federalTax, without.effectiveRate])
+
+    const benefit = { ...income, grossTaxDeferredWithdrawal: 0, socialSecurityBenefit: 20000_00 }
+    expect(estimateMagi(benefit, "single", TABLE).taxableSocialSecurity).toBe(0)
+    expect(estimateMagi({ ...benefit, realizedGains: 60000_00 }, "single", TABLE).taxableSocialSecurity).toBe(17000_00)
+  })
+
   it("counts a Roth conversion as ordinary income in its own conversion year", () => {
     const withConversion = estimateMagi(
       { grossTaxDeferredWithdrawal: 0, rothConversionAmount: 50000_00, pensionIncome: 0, socialSecurityBenefit: 0 },

@@ -8,6 +8,7 @@ import {
   magiFinding,
   monteCarloFinding,
   projectAccountBalance,
+  projectedGainShare,
   simulateBridge,
   toBridgeAccounts,
 } from "./fire-analysis.ts"
@@ -26,6 +27,7 @@ function bridgeAccount(overrides: Partial<BridgeAccount> & Pick<BridgeAccount, "
     name: "Some Account",
     accessAge: null,
     annualContribution: 0,
+    costBasis: null,
     annualSalary: null,
     employerMatchRate: null,
     employerMatchCapRate: null,
@@ -74,6 +76,7 @@ function account(overrides: Partial<ClassifiedAccount> & Pick<ClassifiedAccount,
     mortgageExtraPrincipal: null,
     mortgagePaymentInExpenses: true,
     rothBasis: null,
+    costBasis: null,
     customWithdrawalTaxRate: null,
     withdrawalOrder: null,
     source: "heuristic",
@@ -587,6 +590,46 @@ describe("bridgeFinding", () => {
   it("warns, rather than failing, when everything has already unlocked", () => {
     const finding = bridgeFinding(bridgeResult({ retirementAge: 59, accessibleAtRetirement: 1000, depletionAge: 80 }), 100)
     expect(finding.level).toBe("warn")
+  })
+})
+
+describe("cost basis", () => {
+  const taxable = { id: "a1", balance: 1000_00, withdrawalTaxRate: 0.15 }
+
+  it("taxes only the gain in a withdrawal, and uses the basis up in proportion", () => {
+    // 40% gain at 15% is 6%, so $94 spent takes $100 out. Basis and balance fall together, so the
+    // second year is the same.
+    const { timeline } = simulateBridge([bridgeAccount({ ...taxable, costBasis: 600_00 })], 60, 60, 62, 94_00, 0)
+    expect(timeline.slice(0, 2).map((year) => [year.withdrawalsByAccountId?.a1, year.realizedGains].map((cents) => Math.round(cents ?? -1)))).toEqual([[100_00, 40_00], [100_00, 40_00]])
+    expect(timeline[1]?.accessibleBalance).toBeCloseTo(900_00)
+  })
+
+  it("taxes the whole withdrawal, and reports no gain, when none is set", () => {
+    const { timeline } = simulateBridge([bridgeAccount(taxable)], 60, 60, 61, 85_00, 0)
+    expect(timeline[0]?.withdrawalsByAccountId?.a1).toBeCloseTo(100_00)
+    expect(timeline[0]?.realizedGains).toBe(0)
+  })
+
+  it("taxes nothing while the balance is below its basis", () => {
+    const { timeline } = simulateBridge([bridgeAccount({ ...taxable, costBasis: 1500_00 })], 60, 60, 61, 100_00, 0)
+    expect(timeline[0]?.withdrawalsByAccountId?.a1).toBeCloseTo(100_00)
+  })
+
+  it("adds contributions to the basis but not growth", () => {
+    expect(projectedGainShare(bridgeAccount({ ...taxable, costBasis: 500_00, annualContribution: 500_00 }), 60, 61)).toBeCloseTo(1 - 1000 / 1500)
+    expect(projectedGainShare(bridgeAccount({ ...taxable, costBasis: 1000_00, returnMean: 1 }), 60, 61)).toBeCloseTo(0.5)
+    // Same answer from the full simulation: doubled in the year before retirement, so half is gain.
+    const { timeline } = simulateBridge([bridgeAccount({ ...taxable, costBasis: 1000_00, returnMean: 1 })], 60, 61, 62, 100_00, 0)
+    expect((timeline[0]?.realizedGains ?? 0) / (timeline[0]?.withdrawalsByAccountId?.a1 ?? 1)).toBeCloseTo(0.5)
+  })
+
+  it("leaves room for the gains themselves under an income ceiling", () => {
+    // $100 of income allowed, $150 needed. Half of anything sold is gain, so $50 tax-deferred plus
+    // $100 sold ($50 gain) lands exactly on it.
+    const accounts = [bridgeAccount({ id: "ira", balance: 10000_00, isTaxDeferred: true }), bridgeAccount({ id: "a1", balance: 10000_00, costBasis: 5000_00 })]
+    const { timeline } = simulateBridge(accounts, 60, 60, 61, 150_00, 0, [], (_, gains) => Math.max(0, 100_00 - gains))
+    expect(timeline[0]?.withdrawalsByAccountId?.ira).toBeCloseTo(50_00, -1)
+    expect(timeline[0]?.realizedGains).toBeCloseTo(50_00, -1)
   })
 })
 

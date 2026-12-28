@@ -724,6 +724,16 @@ using standard loan amortization, or a clear message if the payment
 doesn't even cover the interest accruing each month (the balance would
 grow, not shrink).
 
+**Cost basis** (brokerage and savings, optional): what's been paid into the
+account. With it set, the withdrawal tax rate applies only to the gain in
+each withdrawal, and that gain counts toward the MAGI and ACA estimates —
+including the room left under an ACA income ceiling. Each withdrawal uses up
+a proportional share of the basis, and contributions add to it. Left blank,
+the rate applies to the whole withdrawal and no gain counts as income.
+Bridge works out the share of gains every year; Monte Carlo's engine takes
+one fixed rate per account, so it uses the share expected at retirement.
+Yearly tax on dividends and fund distributions isn't modeled.
+
 **Roth IRA contributed basis** (roth-ira only): under the ordering rule in
 IRC §408A(d)(4), a Roth IRA's own contributions (and conversions, not
 modeled here) can be withdrawn tax- and penalty-free at any age, before

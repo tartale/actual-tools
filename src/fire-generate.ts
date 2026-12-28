@@ -611,7 +611,7 @@ export async function checkDashboard(
   // are non-decreasing step functions), so a plain integer binary search over cents (~40
   // iterations, cheap closed-form calls, no trajectory simulation needed) is simpler and more
   // robust here than inverting the piecewise SS-taxability formula algebraically.
-  const taxDeferredCapAt = (age: number): number | null => {
+  const taxDeferredCapAt = (age: number, realizedGains: number): number | null => {
     if (
       options.acaTargetPctFpl == null ||
       options.householdSize == null ||
@@ -630,7 +630,7 @@ export async function checkDashboard(
     let hi = 100_000_000_000 // $1B in cents -- comfortably past any real withdrawal; binary search converges regardless
     for (let i = 0; i < 40; i++) {
       const mid = (lo + hi) / 2
-      const magi = estimateMagi({ grossTaxDeferredWithdrawal: mid, rothConversionAmount: 0, pensionIncome, socialSecurityBenefit }, options.filingStatus, options.federalTaxBrackets).magi
+      const magi = estimateMagi({ grossTaxDeferredWithdrawal: mid, rothConversionAmount: 0, pensionIncome, socialSecurityBenefit, realizedGains }, options.filingStatus, options.federalTaxBrackets).magi
       if (magi <= targetMagi) lo = mid
       else hi = mid
     }
@@ -651,7 +651,7 @@ export async function checkDashboard(
   // (validated at the API boundary, app-server.ts) -- converting up to the floor should never by
   // itself risk crossing the ceiling, so this never needs to look at taxDeferredCapAt's own output
   // to stay out of its way.
-  const rothConversionAmountAt = (age: number, grossTaxDeferredWithdrawal: number): number => {
+  const rothConversionAmountAt = (age: number, grossTaxDeferredWithdrawal: number, realizedGains: number): number => {
     if (
       options.acaFloorPctFpl == null ||
       options.householdSize == null ||
@@ -667,7 +667,7 @@ export async function checkDashboard(
     const floorMagi = inflateGuideline(federalPovertyGuideline(options.householdSize, options.federalPovertyGuidelines), age) * (options.acaFloorPctFpl / 100)
     const { pensionIncome, socialSecurityBenefit } = ordinaryIncomeAt(age)
     const magiWithoutConversion = estimateMagi(
-      { grossTaxDeferredWithdrawal, rothConversionAmount: 0, pensionIncome, socialSecurityBenefit },
+      { grossTaxDeferredWithdrawal, rothConversionAmount: 0, pensionIncome, socialSecurityBenefit, realizedGains },
       options.filingStatus,
       options.federalTaxBrackets,
     ).magi
@@ -677,7 +677,7 @@ export async function checkDashboard(
     for (let i = 0; i < 40; i++) {
       const mid = (lo + hi) / 2
       const magi = estimateMagi(
-        { grossTaxDeferredWithdrawal, rothConversionAmount: mid, pensionIncome, socialSecurityBenefit },
+        { grossTaxDeferredWithdrawal, rothConversionAmount: mid, pensionIncome, socialSecurityBenefit, realizedGains },
         options.filingStatus,
         options.federalTaxBrackets,
       ).magi
@@ -714,7 +714,7 @@ export async function checkDashboard(
     // options.incomeStreams (pension/SS only, pre-merge) for the RAW figures MAGI needs as their
     // own separate ordinary-income lines.
     const { pensionIncome, socialSecurityBenefit } = ordinaryIncomeAt(age)
-    return { grossTaxDeferredWithdrawal, rothConversionAmount, pensionIncome, socialSecurityBenefit }
+    return { grossTaxDeferredWithdrawal, rothConversionAmount, pensionIncome, socialSecurityBenefit, realizedGains: point?.realizedGains ?? 0 }
   }
 
   // Function to set magi/pctFPL directly on each of a scenario's own timeline points (mutating in
@@ -737,8 +737,7 @@ export async function checkDashboard(
       // never reached the allocation -- see BridgeYear's own doc comment) -- magi/pctFPL stay
       // undefined for exactly the same reason: there's no real income to estimate one from.
       if (point.grossTaxDeferredWithdrawal === undefined) continue
-      const { grossTaxDeferredWithdrawal, rothConversionAmount, pensionIncome, socialSecurityBenefit } = magiInputsAt(point.age, result)
-      const estimate = estimateMagi({ grossTaxDeferredWithdrawal, rothConversionAmount, pensionIncome, socialSecurityBenefit }, filingStatus, federalTaxBrackets)
+      const estimate = estimateMagi(magiInputsAt(point.age, result), filingStatus, federalTaxBrackets)
       point.magi = estimate.magi
       if (baseGuideline != null) point.pctFPL = (estimate.magi / inflateGuideline(baseGuideline, point.age)) * 100
     }
@@ -783,12 +782,12 @@ export async function checkDashboard(
   const bridgeFindings = bridgeResults.flatMap((result) => {
     const findings = [bridgeFinding(result, options.planToAge)]
     if (options.filingStatus != null && options.federalTaxBrackets != null) {
-      const { grossTaxDeferredWithdrawal, rothConversionAmount, pensionIncome, socialSecurityBenefit } = magiInputsAt(result.retirementAge, result)
+      const { grossTaxDeferredWithdrawal, rothConversionAmount, pensionIncome, socialSecurityBenefit, realizedGains } = magiInputsAt(result.retirementAge, result)
       const aca =
         options.householdSize != null && options.federalPovertyGuidelines != null
           ? { targetGuideline: inflateGuideline(federalPovertyGuideline(options.householdSize, options.federalPovertyGuidelines), result.retirementAge) }
           : null
-      findings.push(magiFinding(result.retirementAge, pensionIncome, socialSecurityBenefit, grossTaxDeferredWithdrawal, rothConversionAmount, options.filingStatus, options.federalTaxBrackets, aca))
+      findings.push(magiFinding(result.retirementAge, pensionIncome, socialSecurityBenefit, grossTaxDeferredWithdrawal, rothConversionAmount, options.filingStatus, options.federalTaxBrackets, aca, realizedGains))
     }
     return findings
   })
@@ -837,8 +836,7 @@ export async function checkDashboard(
       const lastFundedAge = result.depletionAge != null ? result.depletionAge - 1 : options.planToAge
       const lastAcaRelevantAge = options.medicareAge != null ? options.medicareAge - 1 : options.planToAge
       for (let age = result.retirementAge; age <= Math.min(options.planToAge, lastFundedAge, lastAcaRelevantAge); age++) {
-        const { grossTaxDeferredWithdrawal, rothConversionAmount, pensionIncome, socialSecurityBenefit } = magiInputsAt(age, result)
-        const estimate = estimateMagi({ grossTaxDeferredWithdrawal, rothConversionAmount, pensionIncome, socialSecurityBenefit }, options.filingStatus, options.federalTaxBrackets)
+        const estimate = estimateMagi(magiInputsAt(age, result), options.filingStatus, options.federalTaxBrackets)
         const pctFPL = (estimate.magi / inflateGuideline(baseGuideline, age)) * 100
         if (pctFPL > 400) {
           acaCliffCrossings.push({ retirementAge: result.retirementAge, crossesAtAge: age, pctFPL: Math.round(pctFPL * 10) / 10 })
