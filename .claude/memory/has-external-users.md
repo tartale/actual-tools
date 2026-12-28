@@ -9,6 +9,11 @@ metadata:
 As of 2026-12-28 this app has a user besides the owner, who asked that potentially
 backwards-incompatible changes be flagged from then on.
 
+They use the **detached site** the owner hosts (port 4277), not their own copy. So what matters most
+is their saved draft in the browser and their numbers moving on their own; every `service deploy`
+reaches them immediately. The draft exists only in their browser, under the site's address: changing
+the localStorage key, its shape, or the site's URL would lose it, with no copy anywhere to restore.
+
 **Why:** a change that is harmless on the owner's own setup can break, or silently change the numbers
 of, a setup nobody here can see: another `config.json`, a detached-mode browser draft, the published
 `ghcr.io` image or a git clone.
