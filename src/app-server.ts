@@ -1172,18 +1172,22 @@ export async function startAppServer(options: AppServerOptions): Promise<Running
             throw new Error("socialSecurityStreams must be an array.")
           }
           for (const stream of streams as unknown[]) {
-            const s = stream as { id?: unknown; label?: unknown; claimingAge?: unknown; monthlyAt62?: unknown; monthlyAt67?: unknown; monthlyAt70?: unknown }
+            const s = stream as { id?: unknown; label?: unknown; birthDate?: unknown; claimingAge?: unknown; monthlyAt62?: unknown; monthlyAt67?: unknown; monthlyAt70?: unknown }
             if (
               typeof s !== "object" ||
               s === null ||
               typeof s.id !== "string" ||
               (s.label !== null && typeof s.label !== "string") ||
+              (s.birthDate != null && typeof s.birthDate !== "string") ||
               (s.claimingAge !== null && ![62, 67, 70].includes(s.claimingAge as number)) ||
               (s.monthlyAt62 !== null && typeof s.monthlyAt62 !== "number") ||
               (s.monthlyAt67 !== null && typeof s.monthlyAt67 !== "number") ||
               (s.monthlyAt70 !== null && typeof s.monthlyAt70 !== "number")
             ) {
-              throw new Error("Each socialSecurityStreams entry must have a string id, label (string or null), claimingAge (62/67/70 or null), and monthlyAt62/67/70 (number or null).")
+              throw new Error("Each socialSecurityStreams entry must have a string id, label (string or null), birthDate (YYYY-MM-DD or null), claimingAge (62/67/70 or null), and monthlyAt62/67/70 (number or null).")
+            }
+            if (typeof s.birthDate === "string") {
+              ageFromBirthDate(s.birthDate) // throws on a malformed or future date
             }
           }
           dashboard.socialSecurityStreams = streams as SocialSecurityStreamConfig[]

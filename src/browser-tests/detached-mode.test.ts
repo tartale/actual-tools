@@ -208,6 +208,35 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     expect(errors).toEqual([])
   }, 60000)
 
+  it("a spouse's Social Security follows their own birth date, survives a reload, and blurs in privacy mode", async () => {
+    const { page: ui, errors } = await openDetachedPage() // the example was born 1986-01-01
+    await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+    await ui.evaluate(() => document.querySelector<HTMLElement>('[data-section="retirement-income"] .card-fold-toggle[aria-expanded="false"]')?.click())
+    await ui.locator("#addSocialSecurityBtn").click()
+    const row = ui.locator(".ss-stream-row")
+    await row.waitFor()
+    expect(await row.locator(".ss-birth-date").inputValue()).toBe("1986-01-01")
+
+    const spouseCheck = ui.waitForResponse(async (r) => r.url().endsWith("/detached/check") && ((await r.json()) as { incomeStreams?: unknown[] }).incomeStreams?.length === 1)
+    await row.locator(".ss-label").fill("Spouse")
+    await row.locator(".ss-67").fill("2000")
+    await row.locator(".ss-claim-age").selectOption("67")
+    await row.locator(".ss-birth-date").fill("1990-01-01")
+    await ui.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    const { incomeStreams } = (await (await spouseCheck).json()) as { incomeStreams: { startAge: number }[] }
+    expect(incomeStreams[0]?.startAge).toBe(71)
+
+    await ui.reload()
+    await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+    expect(await row.locator(".ss-birth-date").inputValue()).toBe("1990-01-01")
+
+    await ui.locator("#privacyToggle").click()
+    for (const field of [".ss-birth-date", ".ss-claim-age"]) {
+      expect(await row.locator(field).evaluate((el) => getComputedStyle(el).filter)).toContain("blur")
+    }
+    expect(errors).toEqual([])
+  }, 60000)
+
   it("a contribution's annual increase starts at the inflation default, switches between % and $, and survives a reload", async () => {
     const { page: ui, errors } = await openDetachedPage()
     await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })

@@ -533,6 +533,9 @@ export interface ExpenseAdjustment {
 export interface SocialSecurityStreamConfig {
   id: string
   label: string | null
+  // yyyy-mm-dd, when this benefit belongs to someone other than the plan's own person -- claimingAge
+  // is always this person's age. Null or absent means the plan's own birth date.
+  birthDate?: string | null
   claimingAge: SocialSecurityClaimingAge | null
   monthlyAt62: number | null
   monthlyAt67: number | null
@@ -1432,13 +1435,14 @@ export function parseFireConfig(parsed: unknown, path: string): FireConfig {
         stream === null ||
         typeof stream.id !== "string" ||
         (stream.label !== null && typeof stream.label !== "string") ||
+        (stream.birthDate != null && typeof stream.birthDate !== "string") ||
         (stream.claimingAge !== null && ![62, 67, 70].includes(stream.claimingAge)) ||
         (stream.monthlyAt62 !== null && typeof stream.monthlyAt62 !== "number") ||
         (stream.monthlyAt67 !== null && typeof stream.monthlyAt67 !== "number") ||
         (stream.monthlyAt70 !== null && typeof stream.monthlyAt70 !== "number")
       ) {
         throw new Error(
-          `Invalid config in ${path}: each dashboard.socialSecurityStreams entry must have a string id, label (string or null), claimingAge (62/67/70 or null), and monthlyAt62/67/70 (number or null).`,
+          `Invalid config in ${path}: each dashboard.socialSecurityStreams entry must have a string id, label (string or null), birthDate (YYYY-MM-DD or null), claimingAge (62/67/70 or null), and monthlyAt62/67/70 (number or null).`,
         )
       }
     }

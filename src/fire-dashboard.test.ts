@@ -342,7 +342,7 @@ describe("buildSpendingPhases", () => {
 })
 
 describe("retirementIncomeStreams", () => {
-  const base: Pick<DashboardConfig, "socialSecurityStreams" | "otherIncomeStreams"> = DEFAULT_DASHBOARD_CONFIG
+  const base: Pick<DashboardConfig, "birthDate" | "socialSecurityStreams" | "otherIncomeStreams"> = DEFAULT_DASHBOARD_CONFIG
 
   it("returns nothing when nothing is configured", () => {
     expect(retirementIncomeStreams(base)).toEqual([])
@@ -399,6 +399,19 @@ describe("retirementIncomeStreams", () => {
       { id: "ss1", name: "Social Security (Yourself)", kind: "social-security", startAge: 67, annualAmount: 2880000 },
       { id: "ss2", name: "Social Security (Spouse)", kind: "social-security", startAge: 62, annualAmount: 2160000 },
     ])
+  })
+
+  it("places someone else's claiming age at the plan's own age that year", () => {
+    const asOf = new Date("2026-12-28")
+    const startAge = (birthDate: string | null, on = asOf) =>
+      retirementIncomeStreams({ ...base, birthDate: "1976-03-10", socialSecurityStreams: [{ id: "ss2", label: "Spouse", birthDate, claimingAge: 67, monthlyAt62: null, monthlyAt67: 240000, monthlyAt70: null }] }, on)[0]?.startAge
+    expect(startAge(null)).toBe(67)
+    expect(startAge("1976-03-10")).toBe(67)
+    expect(startAge("1979-02-01")).toBe(70) // 47 today against 50
+    expect(startAge("1971-05-05")).toBe(62) // 55 today against 50
+    // Between the two birthdays the gap in whole ages is a year wider, and so is the wait.
+    expect(startAge("1978-09-01")).toBe(69)
+    expect(startAge("1978-09-01", new Date("2027-06-01"))).toBe(70)
   })
 
   it("doesn't count Social Security when a claiming age is set but that age's own figure is missing", () => {
