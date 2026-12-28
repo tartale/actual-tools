@@ -265,6 +265,24 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     expect(errors).toEqual([])
   }, 60000)
 
+  it("a cost basis can be entered for a taxable account only, says what it means, and survives a reload", async () => {
+    const { page: ui, errors } = await openDetachedPage()
+    await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+    const row = ui.locator("#accountsList .account-row") // the example: $100,000 in a brokerage account
+    const basis = row.locator("input[data-field='costBasis']")
+    expect(await row.textContent()).toContain("Tax applies to the whole withdrawal")
+    await basis.fill("60000")
+    await basis.press("Tab")
+    await expect.poll(() => row.textContent(), { timeout: 15000 }).toContain("About 40% of this account is gains")
+
+    await ui.reload()
+    await basis.waitFor()
+    expect(await basis.inputValue()).toBe("60,000.00")
+    await row.locator("select[data-field='type']").selectOption("roth-ira")
+    await expect.poll(() => basis.count(), { timeout: 15000 }).toBe(0)
+    expect(errors).toEqual([])
+  }, 60000)
+
   it("a contribution's annual increase starts at the inflation default, switches between % and $, and survives a reload", async () => {
     const { page: ui, errors } = await openDetachedPage()
     await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })

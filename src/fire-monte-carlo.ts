@@ -8,6 +8,7 @@
 import { buildMonteCarloWidget } from "./fire-dashboard.ts"
 import type { MonteCarloAssumptions, RetirementIncomeStream } from "./fire-dashboard.ts"
 import type { ClassifiedAccount, ExpenseAdjustment } from "./fire-accounts.ts"
+import { projectedGainShare, toBridgeAccounts } from "./fire-analysis.ts"
 import { getMonteCarloHorizonYears, monteCarloConfigFromMeta, runMonteCarloSimulation } from "./vendor/monte-carlo/monte-carlo-engine.ts"
 import type { MonteCarloResult } from "./vendor/monte-carlo/monte-carlo-engine.ts"
 
@@ -49,9 +50,15 @@ export function runRetirementMonteCarlo(
   // buildMonteCarloWidget always returns a real meta object; the | null in ExportImportDashboardWidget
   // is for a widget read back from an export file, which this freshly-built one never is.
   const meta = widget.meta ?? undefined
+  // Same reason for the tax rate: how much of an account is gain depends on its balance. The engine
+  // takes one fixed rate per pot, so this uses the gain share expected at retirement, where Bridge
+  // works it out afresh each year.
+  const annualContributions = new Map(accounts.map((account) => [account.id, (account.monthlyContribution ?? 0) * 12]))
+  const gainShareById = new Map(toBridgeAccounts(accounts, balances, annualContributions, retirementAge).map((account) => [account.id, projectedGainShare(account, currentAge, retirementAge)]))
   const pots = meta?.pots?.map((pot) => ({
     ...pot,
     startingBalance: pot.accountId != null ? (balances.get(pot.accountId) ?? 0) : pot.startingBalance,
+    withdrawalTaxRate: (pot.withdrawalTaxRate ?? 0) * (pot.accountId != null ? (gainShareById.get(pot.accountId) ?? 1) : 1),
   }))
   const config = monteCarloConfigFromMeta(pots ? { ...meta, pots } : meta)
   const result = runMonteCarloSimulation({
