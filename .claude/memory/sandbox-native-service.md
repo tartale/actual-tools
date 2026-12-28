@@ -52,9 +52,11 @@ irrelevant -- see below for the current network shape, which doesn't have this p
 Kept only for historical reasoning in case a default-bridge sandbox is ever used again.
 
 **Current network: macvlan/ipvlan via router DHCP (as of 2026-12-21)**: the sandbox now runs on a
-custom docker network ("Claude") that gets a real, directly-routable LAN IP from the router
-gateway's DHCP (observed stable at `192.0.2.10` across restarts -- likely a MAC-based reservation),
-not docker's default bridge. This has no hairpin-NAT limitation -- `actual.example` resolves via
+custom docker network ("Claude") with its own routable LAN IP. Docker assigns that IP itself, not
+router, so it is pinned with `--ip 192.0.2.10` in `CS_DOCKER_FLAGS` (`.envrc-cs`, on the host). Before
+it was pinned, a restart on 2026-12-28 moved it from `.18` to `.19` and the proxy returned 502
+until it was repointed. If the proxy 502s while `service status` is up, compare `hostname -I` with
+the proxy's destination first. It is not docker's default bridge. This has no hairpin-NAT limitation -- `actual.example` resolves via
 plain DNS straight to `192.0.2.10` and connects fine, no `/etc/hosts` override needed or present.
 
 This did introduce two new things to get right, both hit and fixed the same day:

@@ -74,7 +74,6 @@ function mockActualFetch() {
     // Every month answers with the same spend figure -- spendFromLocalSelection's own trailing
     // average is over twelve of these, so which specific months get asked for doesn't matter.
     if (/\/months\/[^/]+\/categories$/.test(u.pathname)) return jsonResponse({ data: [SPEND_CATEGORY] })
-    if (/\/run-query$/.test(u.pathname)) return jsonResponse({ data: [] })
     if (init?.method === "PATCH") return jsonResponse({})
     return jsonResponse({})
   })
@@ -531,7 +530,6 @@ describe.skipIf(!browser)("Bridge burndown chart in a browser", () => {
         if (u.hostname !== "actual.test") return realFetch(url, init)
         if (/\/accounts$/.test(u.pathname)) return jsonResponse({ data: [] })
         if (/\/categorygroups$/.test(u.pathname)) return jsonResponse({ data: [] })
-        if (/\/run-query$/.test(u.pathname)) return jsonResponse({ data: [] })
         return jsonResponse({ data: [] })
       }),
     )

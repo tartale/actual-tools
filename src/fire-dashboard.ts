@@ -1,4 +1,4 @@
-import { portfolioAccounts } from "./fire-accounts.ts"
+import { employerContributionInYear, portfolioAccounts } from "./fire-accounts.ts"
 import type {
   ClassifiedAccount,
   DashboardConfig,
@@ -474,8 +474,8 @@ export function expenseProjectionTypeWithOverride(dashboard: Pick<DashboardConfi
   return dashboard.expenseProjectionType ?? DEFAULT_EXPENSE_PROJECTION_TYPE
 }
 
-// Function to build one recurring-contribution entry per portfolio account with a nonzero monthly
-// contribution. annualAmount is the monthly figure (cents) x12 -- Actual's own Monte Carlo
+// Function to build the contribution entries for every portfolio account with a nonzero monthly
+// contribution: one recurring entry for the employee's own, plus any employer match. annualAmount is the monthly figure (cents) x12 -- Actual's own Monte Carlo
 // simulation reads it the same way. The last contribution is the year BEFORE retirementAge: toAge is
 // inclusive, and buildSpendingPhases starts retirement spending in the retirementAge year itself --
 // nobody is still funding an account from a paycheck once they've retired. Same cutoff as
@@ -499,6 +499,23 @@ function buildContributions(accounts: readonly ClassifiedAccount[], currentAge: 
       annualAmount: account.monthlyContribution * 12,
       adjustsWithInflation: true,
     })
+    // The employer match grows with salary, not inflation, and is capped by the employee's own
+    // contribution, so it isn't one steady amount -- one entry per year carries the exact figure
+    // Bridge uses for that year.
+    for (let age = currentAge; age < retirementAge; age++) {
+      const annualAmount = employerContributionInYear(account, account.monthlyContribution * 12, age - currentAge)
+      if (annualAmount > 0) {
+        contributions.push({
+          id: `employer-match-${account.id}-${age}`,
+          name: `${account.name} (employer match)`,
+          potId: account.id,
+          fromAge: age,
+          toAge: age,
+          annualAmount,
+          adjustsWithInflation: false,
+        })
+      }
+    }
   }
   return contributions
 }

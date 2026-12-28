@@ -596,7 +596,8 @@ withdrawal, withdrawal rule, return model, tax model, tax bands, inflation
 **Returns & taxes**, **Tax bands**, and **Inflation & simulation**
 sub-sections. Every field here is set once and applies to every
 retirement-age comparison being simulated, rather than needing to be
-re-entered per age. A field you haven't set shows the default the
+re-entered per age. Inflation (mean) drives the Bridge chart as
+well as Monte Carlo. A field you haven't set shows the default the
 simulation is using, and clearing a field goes back to it; a
 field set here overrides that default for every scenario's simulation.
 Withdrawal rule picks a type (guardrails, ratcheting, floor &
@@ -680,7 +681,8 @@ drives everything else about the account, and which fields even show up:
   Deliberately a flat two-number formula, not a tiered one (e.g. "100% on
   the first 3%, 50% on the next 2%") — covers the common case without
   needing more inputs. Once entered, the page shows the estimated employer
-  contribution and checks it against the combined IRC §415(c) "annual
+  contribution, adds it to both charts for every year until retirement
+  (growing with the salary raise rate), and checks it against the combined IRC §415(c) "annual
   additions" limit (employee elective deferrals + employer money
   together) — a separate, much larger ceiling than the elective-deferral
   limit above, which mostly only binds for a large employer match or
@@ -919,7 +921,7 @@ part of `./actual test`.
 actual                   task dispatcher, the entry point for everything
 lib/cli-format.sh        shared bash help-text formatting, used by actual
 src/                     TypeScript sources and their tests
-  actual-helpers.ts      typed Actual REST client + pure helpers, incl. the ActualQL run-query client
+  actual-helpers.ts      typed Actual REST client + pure helpers
   actual-session.ts      loads/writes/clears session.json -- the Actual credentials entered through the app's own login form
   anomaly-detect.ts      pure MAD-based outlier detection, no API dependency
   cli-format.ts          shared TypeScript help-text formatting
