@@ -251,9 +251,10 @@ export function annualSpendFromTransactions(
 // currentAge is a whole-year integer (see ageFromBirthDate) while monthsRemaining is precise, so
 // the payoff age is rounded to the nearest year -- the same granularity every other age in this
 // plan already uses.
-function debtPaymentAdjustments(accounts: readonly ClassifiedAccount[], currentAge: number): { payoffs: DebtPayoff[]; adjustments: ExpenseAdjustment[] } {
+function debtPaymentAdjustments(accounts: readonly ClassifiedAccount[], currentAge: number): { payoffs: DebtPayoff[]; adjustments: ExpenseAdjustment[]; notInExpenses: ExpenseAdjustment[] } {
   const payoffs: DebtPayoff[] = []
   const adjustments: ExpenseAdjustment[] = []
+  const notInExpenses: ExpenseAdjustment[] = []
   for (const account of accounts) {
     if (account.mortgageInterestRate == null || account.mortgageMonthlyPayment == null || account.mortgageBalanceAsOfDate == null || account.mortgageBalanceAsOf == null) {
       continue
@@ -275,12 +276,15 @@ function debtPaymentAdjustments(accounts: readonly ClassifiedAccount[], currentA
     const monthlyAmount = account.mortgageMonthlyPayment + (account.mortgagePaymentInExpenses ? 0 : (account.mortgageExtraPrincipal ?? 0))
     const annualAmount = monthlyAmount * 12
     payoffs.push({ accountName: account.name, payoffAge, monthlyAmount })
-    adjustments.push({ id: `debt-payment-${account.id}`, name: `${account.name} payment`, annualAmount, startAge: 0, endAge: payoffAge - 1, inflate: false })
+    const payment = { id: `debt-payment-${account.id}`, name: account.name, annualAmount, startAge: 0, endAge: payoffAge - 1, inflate: false }
+    adjustments.push(payment)
     if (account.mortgagePaymentInExpenses) {
       adjustments.push({ id: `debt-budgeted-${account.id}`, name: `${account.name} payment in expenses`, annualAmount: -annualAmount, startAge: 0, endAge: null, inflate: true })
+    } else {
+      notInExpenses.push(payment)
     }
   }
-  return { payoffs, adjustments }
+  return { payoffs, adjustments, notInExpenses }
 }
 
 export interface RuleOf55Boost {
@@ -366,6 +370,9 @@ export interface CheckResult {
   planToAge: number
   contributions: AccountContribution[]
   annualSpend: number
+  // What this year actually costs, the same figure the Bridge chart starts from: annualSpend plus
+  // every loan payment and planned change it doesn't already count. additions says what those were.
+  currentExpenses: { total: number; additions: { name: string; annualAmount: number }[] }
   // Null when no real Plan-section category selection was used -- spendFromLocalSelection fell
   // back to every non-income/non-hidden category, which isn't a choice worth describing in text.
   spendBasis: string | null
@@ -464,12 +471,14 @@ export async function checkDashboard(
     ))
   }
 
-  const { payoffs: debtPayoffs, adjustments: debtAdjustments } = debtPaymentAdjustments(accounts, options.currentAge)
+  const { payoffs: debtPayoffs, adjustments: debtAdjustments, notInExpenses: debtNotInExpenses } = debtPaymentAdjustments(accounts, options.currentAge)
   const expenseAdjustments = [...options.expenseAdjustments, ...debtAdjustments]
 
   // The same Inflation (mean) setting Monte Carlo runs with. null is the engine's own way of saying
   // no inflation at all.
   const inflationMean = options.monteCarloAssumptions.inflationMean ?? 0
+
+  const isActiveAt = (adjustment: ExpenseAdjustment, age: number): boolean => age >= adjustment.startAge && (adjustment.endAge == null || age <= adjustment.endAge)
 
   // Function to get one age's own net effect of every configured ExpenseAdjustment, split into an
   // inflating (today's-dollars, netted in before inflating) and fixed (nominal, added after) part
@@ -482,7 +491,7 @@ export async function checkDashboard(
     let inflating = 0
     let fixed = 0
     for (const adjustment of expenseAdjustments) {
-      if (age < adjustment.startAge || (adjustment.endAge != null && age > adjustment.endAge)) continue
+      if (!isActiveAt(adjustment, age)) continue
       if (adjustment.inflate) inflating += adjustment.annualAmount
       else fixed += adjustment.annualAmount
     }
@@ -868,6 +877,12 @@ export async function checkDashboard(
       .filter((account) => portfolioIds.includes(account.id))
       .map((account) => ({ accountName: account.name, monthlyCents: Math.round((contributionsAnnualByAccount.get(account.id) ?? 0) / 12) })),
     annualSpend,
+    currentExpenses: {
+      total: Math.round(projectedSpendAt(options.currentAge)),
+      additions: [...debtNotInExpenses, ...options.expenseAdjustments]
+        .filter((adjustment) => isActiveAt(adjustment, options.currentAge) && adjustment.annualAmount !== 0)
+        .map(({ name, annualAmount }) => ({ name, annualAmount })),
+    },
     spendBasis,
     inflationMean,
     bridgeFindings,
