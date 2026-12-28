@@ -378,16 +378,8 @@ function renderSocialSecurityStreams() {
         <input type="text" class="ss-label" placeholder="Yourself" value="${escapeHtml(stream.label ?? "")}">
       </div>
       <div class="field">
-        <label>At 62</label>
-        <div class="input-affix prefix-dollar"><input type="text" inputmode="decimal" class="ss-62" placeholder="not entered" value="${escapeHtml(formatMoneyInputValue(stream.monthlyAt62))}"></div>
-      </div>
-      <div class="field">
-        <label>At 67 (full)</label>
-        <div class="input-affix prefix-dollar"><input type="text" inputmode="decimal" class="ss-67" placeholder="not entered" value="${escapeHtml(formatMoneyInputValue(stream.monthlyAt67))}"></div>
-      </div>
-      <div class="field">
-        <label>At 70</label>
-        <div class="input-affix prefix-dollar"><input type="text" inputmode="decimal" class="ss-70" placeholder="not entered" value="${escapeHtml(formatMoneyInputValue(stream.monthlyAt70))}"></div>
+        <label>Birth date</label>
+        <input type="date" class="ss-birth-date" value="${escapeHtml(stream.birthDate ?? STATE.dashboard.birthDate ?? "")}">
       </div>
       <div class="field">
         <label>Claim age</label>
@@ -399,6 +391,18 @@ function renderSocialSecurityStreams() {
         </select>
       </div>
       <button type="button" class="icon-btn ss-remove" title="Remove" aria-label="Remove Social Security stream">✕</button>
+      <div class="field">
+        <label>At 62</label>
+        <div class="input-affix prefix-dollar"><input type="text" inputmode="decimal" class="ss-62" placeholder="not entered" value="${escapeHtml(formatMoneyInputValue(stream.monthlyAt62))}"></div>
+      </div>
+      <div class="field">
+        <label>At 67 (full)</label>
+        <div class="input-affix prefix-dollar"><input type="text" inputmode="decimal" class="ss-67" placeholder="not entered" value="${escapeHtml(formatMoneyInputValue(stream.monthlyAt67))}"></div>
+      </div>
+      <div class="field">
+        <label>At 70</label>
+        <div class="input-affix prefix-dollar"><input type="text" inputmode="decimal" class="ss-70" placeholder="not entered" value="${escapeHtml(formatMoneyInputValue(stream.monthlyAt70))}"></div>
+      </div>
     </div>`,
     )
     .join("")
@@ -413,11 +417,14 @@ function renderSocialSecurityStreams() {
     const commitRow = debounce(() => {
       const label = row.querySelector(".ss-label").value.trim()
       const claimAge = row.querySelector(".ss-claim-age").value
+      const birthDate = row.querySelector(".ss-birth-date").value
       const next = STATE.dashboard.socialSecurityStreams.map((stream) =>
         stream.id === streamId
           ? {
               id: streamId,
               label: label === "" ? null : label,
+              // The plan's own date is stored as null, so this entry keeps following it.
+              birthDate: birthDate === "" || birthDate === STATE.dashboard.birthDate ? null : birthDate,
               claimingAge: claimAge === "" ? null : parseInt(claimAge, 10),
               monthlyAt62: parseMoneyInputCents(amount62.value),
               monthlyAt67: parseMoneyInputCents(amount67.value),
@@ -428,6 +435,7 @@ function renderSocialSecurityStreams() {
       runExclusive(() => patchPlan({ socialSecurityStreams: next }, "savedIncome"))
     })
     row.querySelector(".ss-label").addEventListener("change", commitRow)
+    row.querySelector(".ss-birth-date").addEventListener("change", commitRow)
     row.querySelector(".ss-claim-age").addEventListener("change", commitRow)
     amount62.addEventListener("moneycommit", commitRow)
     amount67.addEventListener("moneycommit", commitRow)
@@ -3265,7 +3273,7 @@ document.getElementById("acaFloorPctFpl").addEventListener("change", (e) => {
 // and defers its own refresh instead of flashing the chart right as the empty row appears.
 document.getElementById("addSocialSecurityBtn").addEventListener("click", async () => {
   const newId = nextIncomeStreamId("ss")
-  const next = [...STATE.dashboard.socialSecurityStreams, { id: newId, label: null, claimingAge: null, monthlyAt62: null, monthlyAt67: null, monthlyAt70: null }]
+  const next = [...STATE.dashboard.socialSecurityStreams, { id: newId, label: null, birthDate: null, claimingAge: null, monthlyAt62: null, monthlyAt67: null, monthlyAt70: null }]
   await runExclusive(() => patchPlan({ socialSecurityStreams: next }, "savedIncome"))
   document.querySelector(`.ss-stream-row[data-stream-id="${newId}"] .ss-label`)?.focus()
 })
