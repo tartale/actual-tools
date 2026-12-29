@@ -1,13 +1,13 @@
 ---
 name: yearly-irs-figures-update
-description: How to refresh the IRS/HHS reference files each year -- irs.gov and aspe.hhs.gov are allowed through the sandbox firewall for this
+description: How to refresh the IRS/HHS reference files each year
 metadata:
   type: project
 ---
 
 `irs-limits.json`, `federal-tax-brackets.json` and `federal-poverty-guidelines.json` were last
-refreshed 2026-12-29, for 2027 (#107). The user keeps `www.irs.gov` and `aspe.hhs.gov` reachable from
-the sandbox for these updates (confirmed 2026-12-29); most other outside sites are blocked.
+refreshed 2026-12-29, for 2027 (#107). Updating
+needs outbound access to `www.irs.gov` and `aspe.hhs.gov`, which a locked-down sandbox may block.
 
 **Why:** search summaries mix up filing statuses and years, so figures get checked against the IRS's
 own text before being entered.

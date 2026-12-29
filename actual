@@ -517,9 +517,9 @@ function serviceStart() {
     local args=(./src/app.ts --no-open --port "${port}")
     if [[ "${mode}" == "linked" ]]; then
       # Always this repo's own ./data, never AB_DATA_DIR -- that variable exists to translate a
-      # path for the REMOTE docker daemon's bind mount (the server sees this repo at a different path
-      # than the sandbox does, see compose.yaml's own doc comment), a problem that doesn't exist
-      # running natively in-process: this IS the filesystem the app will actually read/write on.
+      # path for a remote docker daemon's bind mount (see compose.yaml's own doc comment), a problem
+      # that doesn't exist running natively in-process: this IS the filesystem the app will
+      # actually read/write on.
       # config.json is rewritten on every edit in the app, session.json on login/logout, and
       # data-source.json on a file import -- never inside the release, which a deploy replaces. Detached
       # mode gets neither: it never reads or writes any data source, by design (see app-server.ts's
@@ -611,8 +611,7 @@ function serviceStatus() {
 # below too: a --dev run can be holding the SAME port a container/background start was asked about,
 # and leaving it alone would mean "stop" didn't actually free the port. Docker's own removal is
 # scoped to the one compose SERVICE for this mode (docker compose rm -sf, not `down`) -- `down`
-# tears down the whole project, including the network the other mode's own service shares and
-# depends on still being up.
+# tears down the whole project, the other mode's service included.
 function serviceStop() {
   local dev=false
   local mode="linked"
