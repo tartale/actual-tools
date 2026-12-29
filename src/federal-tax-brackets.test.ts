@@ -154,7 +154,8 @@ describe("estimateMagi", () => {
       TABLE,
     )
     expect(est.taxableSocialSecurity).toBe(17000_00)
-    expect(est.magi).toBe(77000_00)
+    // All $20,000 of the benefit, not just the $17,000 that's taxed.
+    expect(est.magi).toBe(80000_00)
     expect(est.taxableIncome).toBe(60900_00)
     expect(est.federalTax).toBe(811000)
     expect(est.marginalRate).toBe(0.22)
