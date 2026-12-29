@@ -99,6 +99,10 @@ describe("checkDashboard in file mode (actualConfig: null)", () => {
     // And the withdrawals make room for it, rather than going over the target.
     expect(at(61)?.pctFPL).toBeCloseTo(300, 1)
     expect(at(63)?.pctFPL).toBeCloseTo(300, 1)
+    // From Medicare age on, only MAGI is still worth showing.
+    expect(at(64)?.pctFPL).toBeDefined()
+    expect(at(65)?.pctFPL).toBeUndefined()
+    expect(at(65)?.magi).toBeGreaterThan(0)
   })
 
   it("projects Bridge with the Inflation (mean) setting Monte Carlo runs with", async () => {
@@ -206,7 +210,7 @@ describe("checkDashboard in file mode (actualConfig: null)", () => {
       expenseAdjustments: [splurge(62, 63), splurge(66, 66)],
       fileModeSpend: { annualSpend: 30_000_00, basis: null },
     })
-    expect(acaCliffCrossings.map((crossing) => crossing.crossesAtAge)).toEqual([62, 66])
+    expect(acaCliffCrossings.map((crossing) => [crossing.crossesAtAge, crossing.lastAgeOver])).toEqual([[62, 63], [66, 66]])
   })
 
   describe("a loan payment", () => {

@@ -889,6 +889,8 @@ label.checkbox-label, .radio-row label { display: flex; align-items: center; gap
    this one really is a warning: a real cost (losing the premium subsidy) starting at this age. Only
    ever drawn when a crossing actually happens -- see acaCliffCrossings in fire-generate.ts. */
 .bridge-acacliff-line { stroke: var(--fail); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0.8; }
+/* The years spent over the cliff, behind everything else on the chart. */
+.bridge-aca-over { fill: var(--fail); opacity: 0.1; }
 .bridge-acacliff-label { font-size: 8.5px; fill: var(--fail); }
 /* A Planned Expense Change taking effect (or ending) -- its own literal hex (not one of the four
    --accent/--info/--ok/--fail tokens above) since there's no existing semantic color left that
@@ -936,6 +938,7 @@ label.checkbox-label, .radio-row label { display: flex; align-items: center; gap
    pair is its own self-contained bridge-style-key-item, so a margin here only ever misaligned this
    swatch against its sibling's when the two stack into a column instead. */
 .bridge-key-dashed { border-top-style: dashed; }
+.bridge-key-aca-over { width: 16px; height: 10px; border-radius: 2px; flex: none; background: color-mix(in srgb, var(--fail) 25%, transparent); }
 /* Neutral (not per-series) swatches for the Monte Carlo chart's own style key -- these explain a
    band WIDTH convention shared by every series, not one series' identity, the same reasoning as
    Bridge's own accessible/locked key above using ink rather than a series color. */

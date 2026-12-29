@@ -415,7 +415,7 @@ export interface CheckResult {
   // One entry per scenario that actually crosses 400% FPL somewhere between retiring and
   // planToAge -- empty (not an error) whenever household size/filing status/either reference file
   // is missing, or a scenario simply never crosses it. See the computation's own doc comment.
-  acaCliffCrossings: { retirementAge: number; crossesAtAge: number; pctFPL: number }[]
+  acaCliffCrossings: { retirementAge: number; crossesAtAge: number; lastAgeOver: number; pctFPL: number }[]
   // Issue #67 -- the earliest age (currentAge through planToAge) whose own bridgeFinding comes
   // back "ok", found by scanning every age in that range the same way bridgeResults above scans
   // only the user's own candidate retirementAges. Null when no age in range is viable (including
@@ -743,7 +743,8 @@ export async function checkDashboard(
   // below already use, so a table row can never disagree with either. A no-op (leaves every point
   // as simulateBridge left it) whenever filing status or the tax-bracket table isn't loaded, same
   // "absent, not an error" convention as the rest of this file; pctFPL specifically also needs
-  // household size and the poverty guidelines table.
+  // household size and the poverty guidelines table, and stops at Medicare age, when ACA coverage
+  // (the only thing it's for) no longer matters.
   const attachMagi = (result: BridgeResult): BridgeResult => {
     if (options.filingStatus == null || options.federalTaxBrackets == null) return result
     const filingStatus = options.filingStatus
@@ -757,7 +758,8 @@ export async function checkDashboard(
       if (point.grossTaxDeferredWithdrawal === undefined) continue
       const estimate = estimateMagi(magiInputsAt(point.age, result), filingStatus, federalTaxBrackets)
       point.magi = estimate.magi
-      if (baseGuideline != null) point.pctFPL = (estimate.magi / inflateGuideline(baseGuideline, point.age)) * 100
+      const onMedicare = options.medicareAge != null && point.age >= options.medicareAge
+      if (baseGuideline != null && !onMedicare) point.pctFPL = (estimate.magi / inflateGuideline(baseGuideline, point.age)) * 100
     }
     return result
   }
@@ -845,7 +847,7 @@ export async function checkDashboard(
   // each age's own nominal dollars (see inflateGuideline) to match the nominal MAGI it's compared
   // against -- otherwise a crossing decades out would mostly be measuring inflation eroding the
   // guideline's real value rather than any actual change in spending power.
-  const acaCliffCrossings: { retirementAge: number; crossesAtAge: number; pctFPL: number }[] = []
+  const acaCliffCrossings: { retirementAge: number; crossesAtAge: number; lastAgeOver: number; pctFPL: number }[] = []
   if (options.filingStatus != null && options.federalTaxBrackets != null && options.householdSize != null && options.federalPovertyGuidelines != null && options.federalPovertyGuidelines.subsidyCliffAt400Pct) {
     const baseGuideline = federalPovertyGuideline(options.householdSize, options.federalPovertyGuidelines)
     // Medicare replaces the need for ACA marketplace coverage once it starts (same age-gating
@@ -856,15 +858,17 @@ export async function checkDashboard(
     for (const result of bridgeResults) {
       const lastFundedAge = result.depletionAge != null ? result.depletionAge - 1 : options.planToAge
       const lastAcaRelevantAge = options.medicareAge != null ? options.medicareAge - 1 : options.planToAge
-      let wasOver = false
+      let current: (typeof acaCliffCrossings)[number] | null = null
       for (let age = result.retirementAge; age <= Math.min(options.planToAge, lastFundedAge, lastAcaRelevantAge); age++) {
         const estimate = estimateMagi(magiInputsAt(age, result), options.filingStatus, options.federalTaxBrackets)
         const pctFPL = (estimate.magi / inflateGuideline(baseGuideline, age)) * 100
-        // One entry each time MAGI goes over, not one per year it stays there.
-        if (pctFPL > 400 && !wasOver) {
-          acaCliffCrossings.push({ retirementAge: result.retirementAge, crossesAtAge: age, pctFPL: Math.round(pctFPL * 10) / 10 })
+        // One entry each time MAGI goes over, covering every year in a row it stays there.
+        if (pctFPL <= 400) current = null
+        else if (current != null) current.lastAgeOver = age
+        else {
+          current = { retirementAge: result.retirementAge, crossesAtAge: age, lastAgeOver: age, pctFPL: Math.round(pctFPL * 10) / 10 }
+          acaCliffCrossings.push(current)
         }
-        wasOver = pctFPL > 400
       }
     }
   }
