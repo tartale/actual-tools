@@ -112,7 +112,7 @@ describe("formatUsd", () => {
   })
 
   it("adds a thousands separator for larger amounts", () => {
-    expect(formatUsd(291215557)).toBe("$2,912,155.57")
+    expect(formatUsd(123456789)).toBe("$1,234,567.89")
   })
 })
 

@@ -369,7 +369,7 @@ describe("annualSpendFromTransactions", () => {
   })
 
   // Regression (2026-09-21): an earlier version discarded positive rows outright instead of
-  // netting them, overcounting a real household's spend by ~$51K/yr once refunds/returns were
+  // netting them, overcounting a real household's spend once refunds/returns were
   // added back correctly (found comparing against Actual's own live "spent" figure for the same
   // data).
   it("nets a positive (refund/return) row against the same category's own outflows, rather than discarding it", () => {
@@ -404,7 +404,7 @@ describe("annualSpendFromTransactions", () => {
 
   // Regression (2026-09-21): a real export's transfers (between the person's own accounts) and
   // split-transaction parent rows both carry an empty Category_Group/Category -- these are NOT
-  // spend, and summing them inflated a real household's figure to $1.4M/yr.
+  // spend, and summing them greatly inflated a real household's figure.
   it("excludes rows with an empty category group or category -- transfers/split-parent rows, not real spend", () => {
     const rows: FileTransactionRow[] = [
       { date: monthsAgo(1), categoryGroup: "", category: "", amount: -50000_00 },
