@@ -573,15 +573,18 @@ export async function checkDashboard(
 
   // Function to look up one age's guaranteed ordinary income (pension/Social Security, pre-merge
   // with the rest of incomeStreams) -- shared by magiInputsAt and taxDeferredCapAt below, both of
-  // which need the SAME raw figures as their own separate MAGI inputs.
+  // which need the SAME figures as their own separate MAGI inputs.
   // Summed across every matching stream, not just the first (issue #55 -- multiple Social Security
   // streams, e.g. a spouse's own, or multiple Other Income streams, are now possible), always at
   // its GROSS annualAmount regardless of withdrawalTaxRate -- see RetirementIncomeStream's own doc
   // comment (fire-dashboard.ts) for why that rate answers a different question from MAGI's own.
-  const ordinaryIncomeAt = (age: number): { pensionIncome: number; socialSecurityBenefit: number } => ({
-    pensionIncome: options.incomeStreams.filter((s) => s.kind === "other" && s.startAge <= age).reduce((sum, s) => sum + s.annualAmount, 0),
-    socialSecurityBenefit: options.incomeStreams.filter((s) => s.kind === "social-security" && s.startAge <= age).reduce((sum, s) => sum + s.annualAmount, 0),
-  })
+  // Entered in today's dollars, so grown to that year's: the withdrawals MAGI adds them to, and the
+  // poverty guideline it's compared with, are both in that year's dollars.
+  const ordinaryIncomeAt = (age: number): { pensionIncome: number; socialSecurityBenefit: number } => {
+    const annualTotalOf = (kind: RetirementIncomeStream["kind"]): number =>
+      Math.round(options.incomeStreams.filter((s) => s.kind === kind && s.startAge <= age).reduce((sum, s) => sum + s.annualAmount, 0) * Math.pow(1 + inflationMean, age - options.currentAge))
+    return { pensionIncome: annualTotalOf("other"), socialSecurityBenefit: annualTotalOf("social-security") }
+  }
 
   // Function to carry a published (fixed, single-year) FPL guideline forward to a future age's
   // NOMINAL dollars, the same way projectedSpendAt already does for spend -- MAGI at a future age is
