@@ -172,7 +172,7 @@ describe("simulateBridge", () => {
 
   it("records each account's own balance and that year's withdrawal from it, alongside the aggregate split", () => {
     const accounts = [
-      bridgeAccount({ id: "cash", balance: 300, isTaxDeferred: false, withdrawalOrder: 0 }),
+      bridgeAccount({ id: "cash", balance: 300, isTaxDeferred: false, taxTreatment: "taxable", withdrawalOrder: 0 }),
       bridgeAccount({ id: "401k", balance: 1000, isTaxDeferred: true, withdrawalOrder: 1 }),
     ]
     const result = simulateBridge(accounts, 50, 50, 52, 100, 0)
@@ -181,7 +181,8 @@ describe("simulateBridge", () => {
     expect(byAge.get(50)?.balancesByAccountId).toEqual({ cash: 300, "401k": 1000 })
     expect(byAge.get(50)?.withdrawalsByAccountId).toEqual({ cash: 100, "401k": 0 })
     expect(byAge.get(50)?.grossTaxDeferredWithdrawal).toBe(0)
-    expect(byAge.get(50)?.grossNonTaxDeferredWithdrawal).toBe(100)
+    expect(byAge.get(50)?.grossTaxableWithdrawal).toBe(100)
+    expect(byAge.get(50)?.grossTaxFreeWithdrawal).toBe(0)
     // Age 51: cash has 200 left, still covers the year alone.
     expect(byAge.get(51)?.balancesByAccountId).toEqual({ cash: 200, "401k": 1000 })
     // Age 52 (the final planToAge point): an ending-balance snapshot only -- no withdrawal was
@@ -659,6 +660,7 @@ describe("required minimum distributions", () => {
     // $100 required is $80 after tax; the Roth covers the other $10 of the $90 needed.
     const result = simulateBridge(accounts, 75, 75, 76, 9000, 0)
     expect(at(result, 75)?.withdrawalsByAccountId).toMatchObject({ "401k": 10000, roth: 1000 })
+    expect(at(result, 75)).toMatchObject({ grossTaxDeferredWithdrawal: 10000, grossTaxableWithdrawal: 0, grossTaxFreeWithdrawal: 1000 })
   })
 
   it("count toward what the account gives when more than the required amount is needed", () => {

@@ -603,7 +603,8 @@ describe.skipIf(!browser)("Bridge table view in a browser", () => {
     const headers = await ui.locator(".bridge-table-el thead .bt-head-lines").evaluateAll((lines) => lines.map((line) => [...line.children].map((child) => child.textContent)))
     expect(headers).toEqual([
       ["Tax-deferred", "total withdrawn"],
-      ["Non-taxable", "total withdrawn"],
+      ["Taxable", "total withdrawn"],
+      ["Tax-free", "total withdrawn"],
       ["Brokerage", "taxable"],
       ["Fidelity 401k", "tax-deferred"],
     ])
@@ -615,6 +616,38 @@ describe.skipIf(!browser)("Bridge table view in a browser", () => {
     await ui.reload()
     await ui.waitForSelector(".bridge-table-el .skeleton-bar", { timeout: 20000 })
     expect(await headHeight()).toBeCloseTo(loaded, 0)
+    expect(errors).toEqual([])
+  }, 60000)
+
+  it("shows a new total column in its usual place on top of saved columns, but only offers a new account", async () => {
+    const { page: ui, errors } = await openRetirementPage([65])
+    await ui.waitForSelector(".bridge-chart", { timeout: 20000 })
+    await ui.evaluate(() => { document.cookie = "bridgeTableColumns=magi,taxDeferred,-expenses,pctFPL,account:gone; path=/" })
+    await ui.locator("#bridgeViewToggle").click()
+    await ui.waitForSelector(".bridge-table-el", { timeout: 20000 })
+    const headers = await ui.locator(".bridge-table-el thead th").evaluateAll((all) => all.map((th) => (th.querySelector(".bt-head-lines > span") ?? th).textContent))
+    expect(headers).toEqual(["Age", "MAGI", "Tax-deferred", "Taxable", "Tax-free", "%FPL"])
+    expect(errors).toEqual([])
+  }, 60000)
+
+  it("has a Roth conversion column only when the plan converts", async () => {
+    const { page: ui, errors } = await openRetirementPage([65])
+    await ui.waitForSelector(".bridge-chart", { timeout: 20000 })
+    await ui.locator("#bridgeViewToggle").click()
+    await ui.waitForSelector(".bridge-table-el td .money", { timeout: 20000 })
+    const column = ui.locator(".bridge-table-el thead th", { hasText: "Roth conversion" })
+    expect(await column.count()).toBe(0)
+
+    await ui.route("**/api/retirement/check", async (route) => {
+      const response = await route.fetch()
+      const body = (await response.json()) as { bridgeResults: { timeline: { rothConversionAmount?: number }[] }[] }
+      const [year] = body.bridgeResults[0]?.timeline ?? []
+      if (year) year.rothConversionAmount = 1000_00
+      await route.fulfill({ response, json: body })
+    })
+    await ui.reload()
+    await ui.waitForSelector(".bridge-table-el td .money", { timeout: 20000 })
+    expect(await column.count()).toBe(1)
     expect(errors).toEqual([])
   }, 60000)
 
@@ -648,7 +681,7 @@ describe.skipIf(!browser)("Bridge table view in a browser", () => {
     const path = await download.path()
     const content = readFileSync(path, "utf8")
     const [header, firstDataRow] = content.split("\r\n")
-    expect(header?.split(",")).toEqual(["Age", "Expenses", "Tax-deferred", "Roth conversion", "Non-taxable", "%FPL", "MAGI", "Brokerage", "Fidelity 401k"])
+    expect(header?.split(",")).toEqual(["Age", "Expenses", "Tax-deferred", "Taxable", "Tax-free", "%FPL", "MAGI", "Brokerage", "Fidelity 401k"])
     // Plain numbers, not the rendered table's own $-formatted/masked text -- 4000000/100 = 40000.00.
     expect(firstDataRow).toContain("40000.00")
     expect(errors).toEqual([])
