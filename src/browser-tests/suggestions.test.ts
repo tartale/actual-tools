@@ -119,8 +119,11 @@ describe.skipIf(!browser)("Early-access suggestions modal in a browser", () => {
     const bodyText = await ui.locator("#suggestionsBody").textContent()
     expect(bodyText).toContain("Elect Rule of 55")
     expect(bodyText).toContain("Fidelity 401k")
-    expect(bodyText).toContain("Elect a 72(t) SEPP schedule")
-    expect(bodyText).toContain("Targeting the lowest configured retirement age (55)")
+    expect(bodyText).toContain("Elect 72(t) payments (SEPP)")
+    expect(bodyText).toContain("For retiring at 55, the lowest age you're comparing")
+    // One card per option, with its rules once however many accounts it lists.
+    expect(await ui.locator(".suggestion-card").count()).toBe(2)
+    expect(bodyText?.match(/A binding schedule once started/g)).toHaveLength(1)
     expect(errors).toEqual([])
   }, 60000)
 
@@ -164,9 +167,11 @@ describe.skipIf(!browser)("Early-access suggestions modal in a browser", () => {
     await ui.locator("#suggestionsApplyBtn").click()
     await ui.waitForSelector("#suggestionsBackdrop", { state: "hidden", timeout: 20000 })
 
-    const account = await ui.evaluate(() => fetch("/api/retirement/state").then((r) => r.json()) as Promise<{ accounts: { id: string; seppMethod: string | null; seppStartAge: number | null }[] }>).then((s) => s.accounts.find((a) => a.id === "401k"))
+    const account = await ui.evaluate(() => fetch("/api/retirement/state").then((r) => r.json()) as Promise<{ accounts: { id: string; seppMethod: string | null; seppStartAge: number | null; seppInterestRate: number | null }[] }>).then((s) => s.accounts.find((a) => a.id === "401k"))
     expect(account?.seppMethod).toBe("amortization")
     expect(account?.seppStartAge).toBe(55)
+    // The rate the suggested payment was worked out at comes along, or it would pay less.
+    expect(account?.seppInterestRate).toBe(0.05)
     expect(errors).toEqual([])
   }, 60000)
 

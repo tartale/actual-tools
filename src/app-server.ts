@@ -1651,9 +1651,8 @@ export async function startAppServer(options: AppServerOptions): Promise<Running
             irsLifeExpectancy,
             fileModeSpend: fileDataSourceSession === null ? null : fileModeSpend(fileDataSourceSession, plan.expenseAdjustmentFactor, plan.spendHistoryMonths, fireConfig.dashboard.fileModeAnnualExpense, plan.crossoverExpenseCategoryIds, fireConfig.dashboard.fileModeSpendSource, plan.expenseProjectionType),
           },
-          irsLifeExpectancy,
         )
-        sendJson(res, 200, result ?? { targetRetirementAge: null, suggestions: [] })
+        sendJson(res, 200, result ?? { targetRetirementAge: null, depletionAge: null, successRate: null, suggestions: [], seppFallsShortAt: null })
         return
       }
 

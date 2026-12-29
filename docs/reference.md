@@ -532,8 +532,16 @@ fold state does.
 
 An **Early-access suggestions** button in the Analysis card-head (shown
 whenever at least one open account would benefit) surfaces Rule of 55 or
-72(t) SEPP options that aren't elected yet but would unlock money earlier
-at the lowest configured retirement age, each with its own pros/cons.
+72(t) SEPP options that aren't elected yet but would help at the lowest
+configured retirement age: each option's rules, then the accounts it applies
+to. Rule of 55 commits to nothing, so it's listed wherever it helps at all.
+72(t) payments bind an account for years, so they're listed only when they
+do the job: a plan that would run dry before its locked money opens no
+longer does, and its Monte Carlo success rate rises by at least 5 points and
+a quarter of the failing runs. If no single account's payments are enough, the fewest that are
+enough together are offered as a set, and if even all of them fall short it
+says so. Payments are worked out at the account's
+own interest rate, or 5% if it has none.
 Checking any number of them and clicking **Apply** elects those options on
 the accounts directly — the same fields as electing them by hand on each
 account below, just proposed for you first.
