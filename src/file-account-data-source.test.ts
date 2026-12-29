@@ -93,7 +93,7 @@ describe("fileAccountDataSource", () => {
   })
 
   it("fetchAccountHistory always returns empty -- no transaction ledger for a file source", async () => {
-    const history = await fileAccountDataSource("accounts.csv", content).fetchAccountHistory(["brokerage"], 55)
+    const history = await fileAccountDataSource("accounts.csv", content).fetchAccountHistory(["brokerage"], 55, 5)
     expect(history).toEqual({ historicalAges: [], balancesByAgeAndAccount: new Map() })
   })
 

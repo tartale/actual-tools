@@ -27,8 +27,11 @@ import {
   MONTE_CARLO_WITHDRAWAL_RULE_TYPES,
   EXPENSE_PROJECTION_TYPES,
   MONTE_CARLO_WITHDRAWAL_STRATEGIES,
+  DEFAULT_CHART_HISTORY_YEARS,
+  MAX_CHART_HISTORY_YEARS,
   classifyAccounts,
   costBasisOf,
+  isChartHistoryYears,
   classifyByHeuristic,
   contributionLimitLines,
   employerContributionSummary,
@@ -526,6 +529,7 @@ function requirePlan(fireConfig: FireConfig): {
   planToAge: number
   incomeStreams: ReturnType<typeof retirementIncomeStreams>
   monteCarloAssumptions: ReturnType<typeof monteCarloAssumptionsWithOverrides>
+  chartHistoryYears: number
   crossoverExpenseCategoryIds: string[] | null
   expenseAdjustmentFactor: number
   spendHistoryMonths: number
@@ -553,6 +557,7 @@ function requirePlan(fireConfig: FireConfig): {
     planToAge: fireConfig.dashboard.planToAge,
     incomeStreams: retirementIncomeStreams(fireConfig.dashboard),
     monteCarloAssumptions: monteCarloAssumptionsWithOverrides(fireConfig.dashboard),
+    chartHistoryYears: fireConfig.dashboard.chartHistoryYears ?? DEFAULT_CHART_HISTORY_YEARS,
     crossoverExpenseCategoryIds: fireConfig.dashboard.crossoverExpenseCategoryIds,
     expenseAdjustmentFactor: expenseAdjustmentFactorWithOverride(fireConfig.dashboard),
     spendHistoryMonths: spendHistoryMonthsWithOverride(fireConfig.dashboard),
@@ -1297,6 +1302,13 @@ export async function startAppServer(options: AppServerOptions): Promise<Running
             throw new Error("monteCarloSimulationCount must be a positive number or null.")
           }
           dashboard.monteCarloSimulationCount = value
+        }
+        if ("chartHistoryYears" in body) {
+          const value = body.chartHistoryYears
+          if (value !== null && !isChartHistoryYears(value)) {
+            throw new Error(`Chart history must be a whole number of years from 0 to ${MAX_CHART_HISTORY_YEARS}.`)
+          }
+          dashboard.chartHistoryYears = value
         }
         if ("crossoverExpenseCategoryIds" in body) {
           const value = body.crossoverExpenseCategoryIds

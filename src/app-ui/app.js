@@ -538,6 +538,9 @@ function renderSimSettings() {
   setIfIdle("mcInflationStdDev", Math.round((d.monteCarloInflationStdDev ?? defaults.inflationStdDev) * 1000) / 10)
   setIfIdle("mcMinimumWithdrawal", formatMoneyInputValue(d.monteCarloMinimumWithdrawal ?? defaults.minimumWithdrawal))
   setIfIdle("mcSimulationCount", d.monteCarloSimulationCount ?? defaults.simulationCount)
+  setIfIdle("chartHistoryYears", d.chartHistoryYears ?? defaults.chartHistoryYears)
+  // Only a live Actual connection has any history to show.
+  document.getElementById("chartHistoryYearsField").hidden = ACTIVE_DATA_SOURCE_MODE !== "actual"
   setIfIdle("expenseProjectionType", d.expenseProjectionType ?? "")
   setIfIdle("crossoverExpenseAdjustment", d.crossoverExpenseAdjustmentFactor == null ? "" : Math.round(d.crossoverExpenseAdjustmentFactor * 100))
   setIfIdle("crossoverSpendHistoryMonths", d.crossoverSpendHistoryMonths ?? "")
@@ -1646,13 +1649,6 @@ const BRIDGE_SERIES_COLORS = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d551
 // travel from server to client already resolved (inside a check response), never the other way.
 const DEFAULT_MONTE_CARLO_INFLATION_MEAN = 0.03
 const DEFAULT_MONTE_CARLO_SIMULATION_COUNT = 5000
-
-// Mirrors HISTORY_LOOKBACK_YEARS_MAX in fire-generate.ts -- the real check response is what
-// decides how far back a chart's history actually reaches (some accounts don't have this much
-// transaction history), but the loading skeleton has no real data yet to know that, so it reserves
-// space for the largest a chart could turn out to be (see [[no-layout-shift-ux-rule]]) rather than
-// starting at currentAge and jumping wider the moment real history arrives.
-const SKELETON_HISTORY_LOOKBACK_YEARS_MAX = 5
 
 // Function to format cents as a compact dollar figure for the chart's own axis -- $0, $50K, $1.2M
 // -- never the full $50,000.00 usd() prints elsewhere, which would crowd a narrow axis gutter.
@@ -2913,14 +2909,15 @@ const LOADING_MARKUP = `<div class="panel-loading chart-loading">
 // show (Accessible/Locked for Bridge, always shown for Monte Carlo) -- passed in rather than
 // decided here, since Bridge's own version is conditional on a real guess (does ANY portfolio
 // account still have a locked accessAge?) that belongs with the rest of that call's own inputs.
-function renderChartSkeleton(ariaLabel, currentAge, planToAge, retirementAges, portfolioTotal, styleKey) {
+function renderChartSkeleton(ariaLabel, currentAge, historyYears, planToAge, retirementAges, portfolioTotal, styleKey) {
   const isPrivate = document.body.classList.contains("privacy")
   const width = 640
   const height = 240
   const margin = { top: 12, right: 16, bottom: 24, left: 54 }
   const plotWidth = width - margin.left - margin.right
   const plotHeight = height - margin.top - margin.bottom
-  const minAge = currentAge - SKELETON_HISTORY_LOOKBACK_YEARS_MAX
+  // The most history there could be, so the axis can only get narrower once the real answer lands.
+  const minAge = currentAge - historyYears
   const maxAge = planToAge
   const scaleX = (age) => margin.left + (maxAge === minAge ? 0 : ((age - minAge) / (maxAge - minAge)) * plotWidth)
 
@@ -3033,6 +3030,7 @@ function skeletonInputsFrom(state) {
   const portfolioAccounts = state.accounts.filter((account) => account.isPortfolio)
   return {
     currentAge: state.currentAge,
+    historyYears: ACTIVE_DATA_SOURCE_MODE === "actual" ? (state.dashboard.chartHistoryYears ?? state.simulationDefaults.chartHistoryYears) : 0,
     planToAge: state.dashboard.planToAge,
     retirementAges: state.dashboard.retirementAges,
     inflationMean: state.dashboard.monteCarloInflationMean ?? DEFAULT_MONTE_CARLO_INFLATION_MEAN,
@@ -3081,7 +3079,8 @@ function renderLoadingSkeleton() {
     return
   }
   container.innerHTML = ""
-  const { currentAge, planToAge, retirementAges, inflationMean, simulationCount, portfolioTotal, hasLockedAccounts, portfolioAccounts } = inputs
+  // historyYears is missing from a copy cached before it existed.
+  const { currentAge, historyYears = 0, planToAge, retirementAges, inflationMean, simulationCount, portfolioTotal, hasLockedAccounts, portfolioAccounts } = inputs
   // Same style-key markup renderBridgeChart/renderMonteCarloChart themselves emit -- see
   // renderChartSkeleton's own doc comment on why Bridge's is conditional and Monte Carlo's isn't.
   const bridgeStyleKey = hasLockedAccounts
@@ -3113,7 +3112,7 @@ function renderLoadingSkeleton() {
   bridgeGroup.appendChild(
     isBridgeTableView()
       ? renderBridgeTableSkeleton(currentAge, planToAge, portfolioAccounts ?? []) // ?? [] guards a stale pre-portfolioAccounts SKELETON_CACHE_KEY entry from an older version of this page
-      : renderChartSkeleton("Bridge burndown", currentAge, planToAge, retirementAges, portfolioTotal, bridgeStyleKey),
+      : renderChartSkeleton("Bridge burndown", currentAge, historyYears, planToAge, retirementAges, portfolioTotal, bridgeStyleKey),
   )
   bridgeGroup.insertAdjacentHTML("beforeend", retirementAges.map(() => findingSkeleton(1)).join(""))
   container.appendChild(bridgeGroup)
@@ -3121,7 +3120,7 @@ function renderLoadingSkeleton() {
   const monteCarloGroup = document.createElement("div")
   monteCarloGroup.className = "findings-group"
   monteCarloGroup.innerHTML = `<div class="group-label">Monte Carlo · ${simulationCount.toLocaleString()} simulated runs</div>`
-  monteCarloGroup.appendChild(renderChartSkeleton("Monte Carlo simulation", currentAge, planToAge, retirementAges, portfolioTotal, monteCarloStyleKey))
+  monteCarloGroup.appendChild(renderChartSkeleton("Monte Carlo simulation", currentAge, historyYears, planToAge, retirementAges, portfolioTotal, monteCarloStyleKey))
   monteCarloGroup.insertAdjacentHTML("beforeend", retirementAges.map(() => findingSkeleton(2)).join(""))
   container.appendChild(monteCarloGroup)
 }
@@ -3378,6 +3377,9 @@ mcMinWithdrawalInput.addEventListener("moneycommit", (e) => {
 document.getElementById("mcSimulationCount").addEventListener("change", (e) => {
   const count = e.target.value === "" ? null : parseInt(e.target.value, 10)
   runExclusive(() => patchPlan({ monteCarloSimulationCount: count === null || count <= 0 ? null : count }, "savedSimSettings"))
+})
+document.getElementById("chartHistoryYears").addEventListener("change", (e) => {
+  runExclusive(() => patchPlan({ chartHistoryYears: e.target.value === "" ? null : Number(e.target.value) }, "savedSimSettings"))
 })
 document.getElementById("expenseProjectionType").addEventListener("change", (e) => {
   runExclusive(() => patchPlan({ expenseProjectionType: e.target.value === "" ? null : e.target.value }, "savedSpendConfig"))

@@ -1,5 +1,5 @@
 import { ageFromBirthDate } from "./actual-helpers.ts"
-import { DEFAULT_INFLATION_MEAN, contributionsInYear, portfolioAccounts } from "./fire-accounts.ts"
+import { DEFAULT_CHART_HISTORY_YEARS, DEFAULT_INFLATION_MEAN, contributionsInYear, portfolioAccounts } from "./fire-accounts.ts"
 import type {
   ClassifiedAccount,
   DashboardConfig,
@@ -443,6 +443,7 @@ export const DEFAULT_MONTE_CARLO_ASSUMPTIONS: MonteCarloAssumptions = {
 // every rule type's own parameters, which the engine fills in for whichever type is picked.
 export const SIMULATION_SETTING_DEFAULTS = {
   ...DEFAULT_MONTE_CARLO_ASSUMPTIONS,
+  chartHistoryYears: DEFAULT_CHART_HISTORY_YEARS,
   withdrawalRule: { ...WITHDRAWAL_RULE_DEFAULTS, ...DEFAULT_MONTE_CARLO_ASSUMPTIONS.withdrawalRule },
 }
 
