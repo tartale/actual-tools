@@ -184,8 +184,8 @@ average and never read that field at all -- even though the app already
 adjustment", ...)` in app.js), so the gap was between showing the number and
 using it, not not knowing it existed.
 
-Checked the user's own live settings before calling this hypothetical: their
-real Target Income is 90%, not the default 100%, so this had been live-wrong
+Not hypothetical: a real plan had Target Income at 90%, not the default 100%,
+so this had been live-wrong
 -- Monte Carlo, Bridge, and the new Current numbers box were all overstating
 spend by about 11% (100/90) the whole time. Fixed by multiplying
 `monthlyTotal * 12` by `meta.expenseAdjustmentFactor ?? 1` (the `?? 1`
@@ -196,8 +196,7 @@ is a compile-time promise this runtime data was never guaranteed to keep).
 1, so the adjustment is visible in the same sentence as the number it
 changed, not just a silent multiplier. One function fix corrects both callers
 (`generateDashboard` and `checkDashboard` both call `spendFromCrossover`),
-verified against the user's real budget: $148,812.12/yr (unadjusted) ->
-$133,930.91/yr (× 0.9), the exact expected product.
+verified against a real budget: exactly 0.9 × the unadjusted figure.
 
 **Testing**: `fire-analysis.test.ts` gained three timeline-specific cases
 (exact year-by-year values for a depleting scenario, length/bounds for a
@@ -274,7 +273,7 @@ persists per-section) preceded implementing it.
   numbers" heading disappeared along with its card; "Autosaves on change" removed from Plan's
   card-head. New env vars from the containerization round got the same `AB_` prefix as
   `AB_BASE_URL`/`AB_BUDGET_ID`/`AB_API_KEY`: `ACTUAL_DATA_DIR`/`ACTUAL_HOST_ALIAS`/`ACTUAL_PORT` ->
-  `AB_DATA_DIR`/`AB_HOST_ALIAS`/`AB_PORT`, renamed everywhere (dispatcher, compose.yaml, .envrc,
+  `AB_DATA_DIR`/`AB_HOST_ALIAS`/`AB_PORT`, renamed everywhere (dispatcher, compose.yaml,
   README, this project's own memory). And the duplicate-input-vs-display pattern the user named
   ("'retirement ages' is in the top, but then editable in 'Plan'") applied to all three
   read-only summary tiles that echoed an editable Plan field verbatim -- Current age, Retirement

@@ -7,10 +7,11 @@
 - [Monte Carlo vendoring](monte-carlo-vendoring.md) — vendored actualbudget/actual's own MIT-licensed simulation engine to run in-app, plus its own fan chart on Analysis; noUncheckedIndexedAccess, the missing-startingBalance bug, the median-scaled/clipped-band fix, `./actual vendor check`
 - [Crossover self-containment](crossover-self-containment.md) — SUPERSEDED (see bridge-burndown-chart's 6th follow-up): the crossover-card widget this covered was removed entirely; kept for historical reasoning only
 - [Live-testing cleanup discipline](live-testing-cleanup-discipline.md) — an unverified `/dev/null`-piped reset left the user's real config.json pinned wrong for a full turn; always confirm a cleanup PATCH's response, never fire-and-forget it
-- [SRE deployment responsibility](sre-deployment-responsibility.md) — this Dev session is also SRE now: rebuild the image + restart the container after shipping, not just merge the PR; the .envrc-sourcing gotcha and the dev-vs-container config.json split
-- [./actual service stop gotcha](actual-service-stop-gotcha.md) — FIXED 2026-09-22 (now scoped by --mode); kept for the incident + the new "dev servers are always fair game" rule
+- [Running the service](sandbox-native-service.md) — `./actual service` with or without docker: ports, data paths, releases; run `service deploy` after a merge, `service status` after a restart
+- [./actual service stop gotcha](actual-service-stop-gotcha.md) — FIXED 2026-09-22; kept for the "dev servers are always fair game, production isn't" rule
 - [Detached mode](detached-mode.md) — issue #38's standalone FIRE calculator (AB_MODE deployment, rich editor, seeded defaults, CSV import-to-seed, transactions upload unified onto file mode's own chip+modal UI); epic's phase list closed out 2026-09-22
 - [Fresh restart dev servers on landing](fresh-restart-dev-servers-on-landing.md) — after any merge to main, kill+restart both --dev servers rather than trusting a stop step silently worked
 - [Expense Projection Type](expense-projection-type.md) — Mean/Median/Hampel Filtered Median reintroduced 2026-09-22 as a real input this time, ported from Actual's own crossover-spreadsheet.ts; wired into both Actual-mode and file/detached-mode spend calculations
-- [Has external users](has-external-users.md) — someone besides the owner uses the app since 2026-12-28; flag backwards-incompatible changes (saved data, unprompted number changes, CLI/env/paths) before merging
-- [Yearly IRS figures update](yearly-irs-figures-update.md) — which IRS documents to read for each reference file; irs.gov and aspe.hhs.gov are allowed through the sandbox firewall
+- [Has external users](has-external-users.md) — people besides the maintainer use the app since 2026-12-28; flag backwards-incompatible changes (saved data, unprompted number changes, CLI/env/paths) before merging
+- [Yearly IRS figures update](yearly-irs-figures-update.md) — which IRS documents to read for each reference file
+- [Repo is public](repo-is-public.md) — no personal figures, account names or details of anyone's own network or hosting in docs, memories, tests or PRs

@@ -86,7 +86,7 @@ describe("classifyByHeuristic", () => {
   })
 
   it("recognizes debt accounts", () => {
-    for (const name of ["Prince Circle Mortgage", "Car Loan", "Chase Credit Card", "HELOC", "Line of Credit"]) {
+    for (const name of ["Home Mortgage", "Car Loan", "Chase Credit Card", "HELOC", "Line of Credit"]) {
       expect(classifyByHeuristic(name)).toBe("debt")
     }
   })
@@ -394,17 +394,17 @@ describe("loadFireConfig", () => {
   })
 
   it("migrates birthDate/retirementAges/planToAge from their old flat top-level placement into dashboard", () => {
-    const oldFlatShape = { version: 1 as const, accounts: [], birthDate: "1976-07-31", retirementAges: [55, 60], planToAge: 95 }
+    const oldFlatShape = { version: 1 as const, accounts: [], birthDate: "1980-01-15", retirementAges: [55, 60], planToAge: 95 }
     vi.mocked(readFileSync).mockReturnValue(JSON.stringify(oldFlatShape))
     const { config } = loadFireConfig("/fake/path")
-    expect(config.dashboard).toEqual({ ...DEFAULT_DASHBOARD_CONFIG, birthDate: "1976-07-31", retirementAges: [55, 60], planToAge: 95 })
+    expect(config.dashboard).toEqual({ ...DEFAULT_DASHBOARD_CONFIG, birthDate: "1980-01-15", retirementAges: [55, 60], planToAge: 95 })
   })
 
   it("issue #55: migrates a legacy pensionStartAge/pensionMonthlyAmount pair into otherIncomeStreams, pinning its withdrawal tax rate to 0 (not auto)", () => {
     const legacyShape = {
       version: 1 as const,
       accounts: [],
-      dashboard: { birthDate: "1976-07-31", retirementAges: [60], planToAge: 95, pensionStartAge: 62, pensionMonthlyAmount: 3000_00 },
+      dashboard: { birthDate: "1980-01-15", retirementAges: [60], planToAge: 95, pensionStartAge: 62, pensionMonthlyAmount: 3000_00 },
     }
     vi.mocked(readFileSync).mockReturnValue(JSON.stringify(legacyShape))
     const { config } = loadFireConfig("/fake/path")
@@ -416,7 +416,7 @@ describe("loadFireConfig", () => {
       version: 1 as const,
       accounts: [],
       dashboard: {
-        birthDate: "1976-07-31",
+        birthDate: "1980-01-15",
         retirementAges: [60],
         planToAge: 95,
         socialSecurityClaimingAge: 67,
@@ -437,7 +437,7 @@ describe("loadFireConfig", () => {
       version: 1 as const,
       accounts: [],
       dashboard: {
-        birthDate: "1976-07-31",
+        birthDate: "1980-01-15",
         retirementAges: [60],
         planToAge: 95,
         // Stale legacy fields left over on disk (e.g. a config saved once by an older build, then
@@ -457,10 +457,10 @@ describe("loadFireConfig", () => {
   })
 
   it("prefers the new dashboard section over stale flat top-level fields when both are present", () => {
-    const mixedShape = { version: 1 as const, accounts: [], birthDate: "1900-01-01", dashboard: { birthDate: "1976-07-31", retirementAges: [], planToAge: DEFAULT_PLAN_TO_AGE } }
+    const mixedShape = { version: 1 as const, accounts: [], birthDate: "1900-01-01", dashboard: { birthDate: "1980-01-15", retirementAges: [], planToAge: DEFAULT_PLAN_TO_AGE } }
     vi.mocked(readFileSync).mockReturnValue(JSON.stringify(mixedShape))
     const { config } = loadFireConfig("/fake/path")
-    expect(config.dashboard.birthDate).toBe("1976-07-31")
+    expect(config.dashboard.birthDate).toBe("1980-01-15")
   })
 
   it("returns the parsed config, found: true, when every section is already present", () => {

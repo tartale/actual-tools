@@ -1,7 +1,8 @@
 # .claude/
 
-Checked-in Claude Code state for this repo, so work can resume on another
-machine (e.g. the NAS sandbox) with full context.
+Checked-in Claude Code state for this repo, so work can resume on any
+machine with full context. This repo is public: keep personal data and details
+of anyone's own setup out of it.
 
 - `sandbox/` — claude-sandbox build/plugin config for running this repo's
   Claude Code sessions in a sandboxed container.

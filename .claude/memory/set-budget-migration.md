@@ -47,8 +47,8 @@ four actions plus category/group filtering were verified live against the
 real budget.
 
 One addition beyond the original plan: a `-n`/`--dry-run` flag that also
-honours `DRY_RUN=true` (the convention `match-uncleared.sh` and `.envrc`
-already use). Added after a live smoke test wrote a real budget value — the
+honours `DRY_RUN=true` (the convention `match-uncleared.sh`
+already used). Added after a live smoke test wrote a real budget value — the
 write was correct per spec and was reverted immediately, but there was no
 safe way to exercise the write path without it.
 
@@ -189,7 +189,7 @@ finalizing:
 **Deliberately NOT changed, despite a real false-positive found live against
 the actual budget**: the match is by transaction *magnitude* only, never
 sign, in both the original bash and the port — confirmed live that this lets
-an unrelated refund (+$801.15) match an unrelated charge (-$524.81, same
+an unrelated refund match an unrelated charge of a different size (same
 payee, close in time) as if they were the same event. Asked the user whether
 to add a same-sign requirement; they said keep the original matching as-is
 and fix the *documentation* instead — the tool's real purpose is catching a

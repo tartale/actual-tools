@@ -198,9 +198,9 @@ fully removed the same day it changed direction -- see "What changed in the rewo
 concrete diff between the two designs, since a lot of phase 1's own code survived, just renamed and
 re-wired to a different boot trigger.
 
-**Port scheme (4 fixed ports, one per mode × container/--dev combination)**:
-- `4276` -- linked, container (unchanged from before this existed)
-- `4277` -- detached, container (new)
+**Port scheme (4 fixed ports, one per mode × production/--dev combination)**:
+- `4276` -- linked, production (unchanged from before this existed)
+- `4277` -- detached, production (new)
 - `4278` -- linked, `--dev` (moved from the old single dev port, 4277)
 - `4279` -- detached, `--dev` (new)
 
@@ -210,9 +210,8 @@ drift from each other. `compose.yaml` has two services now (`app` / `app-detache
 `actual-tools` / `actual-tools-detached`), each with its own fixed `AB_MODE` env var baked in (not
 user-overridable per environment the way `AB_PORT`/`AB_DATA_DIR` are -- which mode a service runs is
 the whole reason it's a separate compose service). `service stop` had to move from `docker compose
-down` (whole-project teardown, including the shared network) to `docker compose rm -sf <service>`
-(scoped to one service) once a second long-running service existed in the same compose project --
-`down` while linked was still running would have taken its network out from under it.
+down` (whole-project teardown) to `docker compose rm -sf <service>` (scoped to one service) once a
+second long-running service existed in the same compose project.
 
 **The server-side MODE gate is the real architectural point, not the login-screen change** -- issue
 #38's own "safe to deploy somewhere more public later" claim for detached mode depends on the
