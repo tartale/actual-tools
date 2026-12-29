@@ -155,7 +155,7 @@ async function spendFromLocalSelection(
 // legitimate refunds mixed in -- found live (2026-09-21) comparing this figure against Actual's own
 // real "spent" total for the same household, about $51K/yr of the gap between them.
 //
-// Two exclusions, found against a REAL export (2026-09-21) that blew this up to far too much without
+// Two exclusions, found against a REAL export (2026-09-21) that blew this up many times over without
 // them:
 //   1. An empty Category_Group or Category is never counted -- confirmed against real data these
 //      are transfers between the person's own accounts (both a negative AND positive row for the

@@ -65,7 +65,7 @@ describe("classifyByHeuristic", () => {
   })
 
   it("recognizes an inherited/beneficiary IRA before the generic IRA pattern", () => {
-    for (const name of ["Inherited IRA", "Beneficiary IRA", "Inherited IRA from Mom"]) {
+    for (const name of ["Acme Beneficiary IRA", "Beneficiary IRA", "Inherited IRA from Mom"]) {
       expect(classifyByHeuristic(name)).toBe("inherited-ira")
     }
   })
@@ -231,7 +231,7 @@ describe("classifyAccounts", () => {
     })
 
     it("guesses inherited-ira for a retirement-tax-deferred override named like a beneficiary IRA", () => {
-      const accounts = [{ id: "acct-1", name: "Inherited IRA", offbudget: true }]
+      const accounts = [{ id: "acct-1", name: "Acme Beneficiary IRA", offbudget: true }]
       const cfg = { accounts: [{ match: "acct-1", category: "retirement-tax-deferred" }] } as unknown as Pick<FireConfig, "accounts">
       const [result] = classifyAccounts(accounts, cfg)
       expect(result?.type).toBe("inherited-ira")
@@ -244,7 +244,7 @@ describe("classifyAccounts", () => {
     // account. Naively treating that as a deliberate override would leave a migrated inherited IRA
     // stuck at the stale accessAge: 59 forever, exactly defeating the point of the new type.
     it("ignores a legacy override's stale explicit accessAge/taxTreatment when guessing inherited-ira", () => {
-      const accounts = [{ id: "acct-1", name: "Inherited IRA", offbudget: true }]
+      const accounts = [{ id: "acct-1", name: "Acme Beneficiary IRA", offbudget: true }]
       const cfg = {
         accounts: [{ match: "acct-1", category: "retirement-tax-deferred", taxTreatment: "tax-deferred", accessAge: 59, allocationPreset: "equity-80" }],
       } as unknown as Pick<FireConfig, "accounts">
