@@ -188,24 +188,24 @@ describe("withdrawalTaxRateFor", () => {
 
 describe("effectiveAccessAge", () => {
   it("returns the plain accessAge when there's no separation age", () => {
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: null, earlyWithdrawalPenalty: false, seppMethod: null, seppStartAge: null }, 65)).toBe(59)
+    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: null, earlyWithdrawalPenalty: false }, 65)).toBe(59)
   })
 
   it("overrides to the separation age when it qualifies (55+), is earlier, and is at or before this scenario's retirement age", () => {
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 55, earlyWithdrawalPenalty: false, seppMethod: null, seppStartAge: null }, 55)).toBe(55)
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 55, earlyWithdrawalPenalty: false, seppMethod: null, seppStartAge: null }, 60)).toBe(55)
+    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 55, earlyWithdrawalPenalty: false }, 55)).toBe(55)
+    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 55, earlyWithdrawalPenalty: false }, 60)).toBe(55)
   })
 
   it("has no effect when the separation age is below 55", () => {
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 50, earlyWithdrawalPenalty: false, seppMethod: null, seppStartAge: null }, 65)).toBe(59)
+    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 50, earlyWithdrawalPenalty: false }, 65)).toBe(59)
   })
 
   it("takes the earlier of the two when the separation age is above the existing accessAge", () => {
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 62, earlyWithdrawalPenalty: false, seppMethod: null, seppStartAge: null }, 65)).toBe(59)
+    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 62, earlyWithdrawalPenalty: false }, 65)).toBe(59)
   })
 
   it("uses the separation age directly when accessAge is null", () => {
-    expect(effectiveAccessAge({ accessAge: null, ruleOf55SeparationAge: 56, earlyWithdrawalPenalty: false, seppMethod: null, seppStartAge: null }, 65)).toBe(56)
+    expect(effectiveAccessAge({ accessAge: null, ruleOf55SeparationAge: 56, earlyWithdrawalPenalty: false }, 65)).toBe(56)
   })
 
   it("does not apply the boost when this scenario retires before the account's own separation age", () => {
@@ -213,31 +213,18 @@ describe("effectiveAccessAge", () => {
     // is a contradiction -- this app models "retired" as "no longer working anywhere" -- so the
     // normal accessAge stands for this scenario; a later scenario (e.g. retiring at 55 or 58) still
     // gets the boost, since the two ages don't contradict there.
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 55, earlyWithdrawalPenalty: false, seppMethod: null, seppStartAge: null }, 52)).toBe(59)
-    expect(effectiveAccessAge({ accessAge: null, ruleOf55SeparationAge: 56, earlyWithdrawalPenalty: false, seppMethod: null, seppStartAge: null }, 54)).toBe(null)
+    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 55, earlyWithdrawalPenalty: false }, 52)).toBe(59)
+    expect(effectiveAccessAge({ accessAge: null, ruleOf55SeparationAge: 56, earlyWithdrawalPenalty: false }, 54)).toBe(null)
   })
 
   it("grants unconditional access when the early-withdrawal-penalty option is accepted", () => {
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: null, earlyWithdrawalPenalty: true, seppMethod: null, seppStartAge: null }, 65)).toBe(null)
+    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: null, earlyWithdrawalPenalty: true }, 65)).toBe(null)
   })
 
   it("takes priority over Rule of 55, since it's strictly more permissive", () => {
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 55, earlyWithdrawalPenalty: true, seppMethod: null, seppStartAge: null }, 65)).toBe(null)
+    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 55, earlyWithdrawalPenalty: true }, 65)).toBe(null)
   })
 
-  it("grants early access at the SEPP start age when a method is elected", () => {
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: null, earlyWithdrawalPenalty: false, seppMethod: "rmd", seppStartAge: 50 }, 65)).toBe(50)
-  })
-
-  it("ignores a SEPP start age with no method elected alongside it, or vice versa", () => {
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: null, earlyWithdrawalPenalty: false, seppMethod: null, seppStartAge: 50 }, 65)).toBe(59)
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: null, earlyWithdrawalPenalty: false, seppMethod: "rmd", seppStartAge: null }, 65)).toBe(59)
-  })
-
-  it("takes the earlier of Rule of 55 and a SEPP election when both qualify", () => {
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 55, earlyWithdrawalPenalty: false, seppMethod: "rmd", seppStartAge: 50 }, 65)).toBe(50)
-    expect(effectiveAccessAge({ accessAge: 59, ruleOf55SeparationAge: 56, earlyWithdrawalPenalty: false, seppMethod: "rmd", seppStartAge: 60 }, 65)).toBe(56)
-  })
 })
 
 describe("buildSpendingPhases", () => {

@@ -205,7 +205,7 @@ export const EARLY_WITHDRAWAL_PENALTY_RATE = 0.1
 // scenario's retirementAge, the boost is skipped and the normal accessAge stands for THIS scenario
 // only; a later retirementAge scenario where separationAge <= retirementAge still gets the boost.
 export function effectiveAccessAge(
-  account: Pick<ClassifiedAccount, "accessAge" | "ruleOf55SeparationAge" | "earlyWithdrawalPenalty" | "seppMethod" | "seppStartAge">,
+  account: Pick<ClassifiedAccount, "accessAge" | "ruleOf55SeparationAge" | "earlyWithdrawalPenalty">,
   retirementAge: number,
 ): number | null {
   // Takes priority over everything below -- accepting the 10% penalty grants full, unconditional
@@ -215,18 +215,13 @@ export function effectiveAccessAge(
   if (account.earlyWithdrawalPenalty) {
     return null
   }
-  // Rule of 55 and a SEPP election are two independent, non-exclusive ways to get early access --
-  // a plan is free to use either (or, unusually, qualify for both at once), so this takes the
-  // EARLIEST of whichever actually apply rather than treating one as the only option. accessAge
-  // itself only enters the comparison when it's a real age -- a null accessAge (nothing locked to
-  // begin with) has nothing to compare against and must fall out entirely, not compete as if it
-  // were age zero.
+  // The EARLIEST of whichever apply. accessAge itself only enters the comparison when it's a real
+  // age -- a null accessAge (nothing locked to begin with) has nothing to compare against and must
+  // fall out entirely, not compete as if it were age zero. A SEPP election isn't a candidate: it
+  // opens a fixed payment, not the account (see seppScheduleFor in fire-analysis.ts).
   const candidates: number[] = []
   if (account.ruleOf55SeparationAge != null && account.ruleOf55SeparationAge >= 55 && account.ruleOf55SeparationAge <= retirementAge) {
     candidates.push(account.ruleOf55SeparationAge)
-  }
-  if (account.seppMethod != null && account.seppStartAge != null) {
-    candidates.push(account.seppStartAge)
   }
   if (account.accessAge != null) {
     candidates.push(account.accessAge)

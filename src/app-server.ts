@@ -1426,6 +1426,7 @@ export async function startAppServer(options: AppServerOptions): Promise<Running
           ...plan,
           federalTaxBrackets,
           federalPovertyGuidelines,
+          irsLifeExpectancy: loadIrsLifeExpectancy(irsLifeExpectancyPath),
           fileModeSpend: fileDataSourceSession === null ? null : fileModeSpend(fileDataSourceSession, plan.expenseAdjustmentFactor, plan.spendHistoryMonths, fireConfig.dashboard.fileModeAnnualExpense, plan.crossoverExpenseCategoryIds, fireConfig.dashboard.fileModeSpendSource, plan.expenseProjectionType),
         })
         sendJson(res, 200, result)
@@ -1539,6 +1540,7 @@ export async function startAppServer(options: AppServerOptions): Promise<Running
           ...plan,
           federalTaxBrackets,
           federalPovertyGuidelines,
+          irsLifeExpectancy: loadIrsLifeExpectancy(irsLifeExpectancyPath),
           fileModeSpend: fileModeSpendResult,
         })
         sendJson(res, 200, result)
@@ -1634,6 +1636,7 @@ export async function startAppServer(options: AppServerOptions): Promise<Running
             ...plan,
             federalTaxBrackets,
             federalPovertyGuidelines,
+            irsLifeExpectancy,
             fileModeSpend: fileDataSourceSession === null ? null : fileModeSpend(fileDataSourceSession, plan.expenseAdjustmentFactor, plan.spendHistoryMonths, fireConfig.dashboard.fileModeAnnualExpense, plan.crossoverExpenseCategoryIds, fireConfig.dashboard.fileModeSpendSource, plan.expenseProjectionType),
           },
           irsLifeExpectancy,

@@ -1,3 +1,5 @@
+import { loadFederalPovertyGuidelines } from "./federal-poverty-guidelines.ts"
+import { loadFederalTaxBrackets } from "./federal-tax-brackets.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { annualSpendFromTransactions, checkDashboard, projectMonthlyExpense } from "./fire-generate.ts"
@@ -35,6 +37,7 @@ const baseOptions: CheckOptions = {
   acaTargetPctFpl: null,
   medicareAge: null,
   acaFloorPctFpl: null,
+  irsLifeExpectancy: null,
   expenseAdjustments: [],
   fileModeSpend: null,
 }
@@ -155,6 +158,25 @@ describe("checkDashboard in file mode (actualConfig: null)", () => {
     const { currentExpenses, bridgeResults } = await checkDashboard(null, dataSource, accounts, { ...baseOptions, expenseAdjustments, fileModeSpend: { annualSpend: 60000_00, basis: null } })
     expect(currentExpenses).toEqual({ total: 62000_00, additions: [{ name: "Tuition", annualAmount: 5000_00 }, { name: "Downsize", annualAmount: -3000_00 }] })
     expect(bridgeResults[0]?.timeline[0]?.projectedSpend).toBe(currentExpenses.total)
+  })
+
+  it("reports each time MAGI goes over the ACA cliff, not just the first", async () => {
+    const dataSource = fileAccountDataSource("accounts.csv", "name,balance\nTraditional IRA,5000000.00\n")
+    const accounts = classifyAccounts(await dataSource.fetchAccounts(), { accounts: [] }, "1965-01-01", null)
+    const splurge = (startAge: number, endAge: number) => ({ id: `s${startAge}`, name: "Splurge", annualAmount: 150_000_00, startAge, endAge, inflate: true })
+    const { acaCliffCrossings } = await checkDashboard(null, dataSource, accounts, {
+      ...baseOptions,
+      currentAge: 60,
+      retirementAges: [60],
+      filingStatus: "single",
+      householdSize: 1,
+      medicareAge: 70,
+      federalTaxBrackets: loadFederalTaxBrackets(),
+      federalPovertyGuidelines: loadFederalPovertyGuidelines(),
+      expenseAdjustments: [splurge(62, 63), splurge(66, 66)],
+      fileModeSpend: { annualSpend: 30_000_00, basis: null },
+    })
+    expect(acaCliffCrossings.map((crossing) => crossing.crossesAtAge)).toEqual([62, 66])
   })
 
   describe("a loan payment", () => {
