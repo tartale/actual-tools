@@ -480,10 +480,10 @@ export interface BridgeYear {
   // the final planToAge point when the scenario funds all the way through (that point is just an
   // ending-balance snapshot, one year past the last one a withdrawal was ever computed for).
   grossTaxDeferredWithdrawal?: number
-  // The direct counterpart of grossTaxDeferredWithdrawal above, same computation with
-  // isTaxDeferred inverted -- set (or left undefined) at exactly the same points, for exactly the
-  // same reasons.
-  grossNonTaxDeferredWithdrawal?: number
+  // The rest of the year's withdrawals, by tax treatment: taxable accounts, and tax-free ones (Roth,
+  // HSA). Set at exactly the same points, so the three always add up to every dollar withdrawn.
+  grossTaxableWithdrawal?: number
+  grossTaxFreeWithdrawal?: number
   // How much of this year's withdrawals was gain, from accounts with a cost basis set.
   realizedGains?: number
   // Gross dollars moved from a tax-deferred account into a Roth one THIS year (a same-owner
@@ -509,7 +509,7 @@ export interface BridgeYear {
   // each id's name/type/accessAge.
   balancesByAccountId?: Record<string, number>
   // How much was actually withdrawn from each account THIS year, keyed by BridgeAccount.id -- the
-  // per-account breakdown of grossTaxDeferredWithdrawal/grossNonTaxDeferredWithdrawal above, from
+  // per-account breakdown of the gross...Withdrawal totals above, from
   // the same allocation. Undefined under the same conditions as grossTaxDeferredWithdrawal
   // (accumulation/history points, and the final funded scenario's own ending-balance snapshot).
   withdrawalsByAccountId?: Record<string, number>
@@ -747,7 +747,7 @@ export function simulateBridge(
     // Recorded every year of the withdrawal phase, not just at the moments the summary fields
     // above care about -- this is the actual line the chart draws. Kept as a reference (not just
     // pushed and forgotten) so the withdrawal-phase branch below can fill in this same point's own
-    // grossTaxDeferredWithdrawal/grossNonTaxDeferredWithdrawal/withdrawalsByAccountId once the
+    // withdrawal totals and withdrawalsByAccountId once the
     // allocation for the year is actually known.
     let thisYearBridge: BridgeYear | null = null
     if (age >= retirementAge) {
@@ -772,7 +772,6 @@ export function simulateBridge(
       // 72(t) payments come out first and whether or not they're needed.
       const seppWithdrawalsByAccountId: Record<string, number> = {}
       let seppTaxDeferred = 0
-      let seppTotal = 0
       let cash = carriedCash
       accounts.forEach((account, index) => {
         if (account.sepp == null || age < account.sepp.startAge || age >= account.sepp.endAge) return
@@ -780,7 +779,6 @@ export function simulateBridge(
         const paid = Math.min(balances[index] as number, seppPayments[index])
         balances[index] = (balances[index] as number) - paid
         seppWithdrawalsByAccountId[account.id] = paid
-        seppTotal += paid
         if (account.isTaxDeferred) seppTaxDeferred += paid
         cash += paid * (1 - withdrawalTaxRateAt(account, age))
       })
@@ -870,13 +868,6 @@ export function simulateBridge(
           (sum, index, position) => sum + ((accounts[index] as BridgeAccount).isTaxDeferred ? (allocation.grossByIndex[position] as number) : 0),
           forcedTaxDeferred,
         )
-        // HSA's own capped draw folds in here too (isTaxDeferred is always false for it, same as
-        // if it had gone through the normal allocation above), so this plus
-        // grossTaxDeferredWithdrawal above still sums to every dollar withdrawn this year.
-        thisYearBridge.grossNonTaxDeferredWithdrawal =
-          unrestrictedIdx.reduce((sum, index, position) => sum + ((accounts[index] as BridgeAccount).isTaxDeferred ? 0 : (allocation.grossByIndex[position] as number)), 0) +
-          Object.values(hsaWithdrawalsByAccountId).reduce((sum, draw) => sum + draw, 0) +
-          (seppTotal - seppTaxDeferred)
         if (rmdTotal > 0) thisYearBridge.requiredDistributions = rmdTotal
         thisYearBridge.realizedGains = realizedGains
         thisYearBridge.withdrawalsByAccountId = {
@@ -884,6 +875,10 @@ export function simulateBridge(
           ...hsaWithdrawalsByAccountId,
           ...Object.fromEntries(unrestrictedIdx.map((index, position) => [(accounts[index] as BridgeAccount).id, (allocation.grossByIndex[position] as number) + (rmdByIndex[index] as number)])),
         }
+        const withdrawnFrom = (treatment: TaxTreatment): number =>
+          accounts.reduce((sum, account) => sum + (account.taxTreatment === treatment ? (thisYearBridge.withdrawalsByAccountId?.[account.id] ?? 0) : 0), 0)
+        thisYearBridge.grossTaxableWithdrawal = withdrawnFrom("taxable")
+        thisYearBridge.grossTaxFreeWithdrawal = withdrawnFrom("tax-free")
       }
       unrestrictedIdx.forEach((index, position) => {
         const costBasis = costBases[index]

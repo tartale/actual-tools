@@ -522,8 +522,9 @@ have a click-to-zoom button (appears on hover) that opens the same
 chart, larger, in a modal — not a re-render, the chart's own DOM node
 moves there and back, so its hover/tooltip keeps working unchanged. Bridge
 also has a **View as table** toggle (issue #25) next to its zoom button:
-one row per age with a column per account (plus tax-deferred/Roth
-conversion/non-taxable withdrawals, %FPL, and MAGI), reorderable and
+one row per age with a column per account (plus the year's
+total tax-deferred, taxable and tax-free withdrawals, %FPL, MAGI, and Roth
+conversions if the plan makes any), reorderable and
 individually hideable via the **Columns** picker, with an **Export CSV**
 of the real, unmasked figures regardless of privacy mode. Which scenario
 (when comparing more than one retirement age) and which view — chart or
