@@ -918,11 +918,11 @@ and hand-updated:
 
 ```json
 {
-  "taxYear": 2026,
+  "taxYear": 2027,
   "source": "https://www.irs.gov/...",
-  "employerPlan": { "standard": 2450000, "catchUp50": 800000, "catchUp60to63": 1125000, "annualAdditions": 7200000 },
+  "employerPlan": { "standard": 2550000, "catchUp50": 850000, "catchUp60to63": 1175000, "annualAdditions": 7500000 },
   "ira": { "standard": 750000, "catchUp50": 110000 },
-  "hsa": { "selfOnly": 440000, "family": 875000, "catchUp55": 100000 }
+  "hsa": { "selfOnly": 450000, "family": 900000, "catchUp55": 100000 }
 }
 ```
 
