@@ -72,6 +72,34 @@ describe("checkDashboard in file mode (actualConfig: null)", () => {
     expect(result.inflationMean).toBe(DEFAULT_MONTE_CARLO_ASSUMPTIONS.inflationMean)
   })
 
+  it("counts Social Security and pensions toward MAGI in each year's own dollars, untaxed benefits included", async () => {
+    const dataSource = fileAccountDataSource("accounts.csv", "name,balance\nBrokerage,2000000.00\n401k,1000000.00\n")
+    const accounts = classifyAccounts(await dataSource.fetchAccounts(), { accounts: [] }, "1970-01-01", null)
+    const options: CheckOptions = {
+      ...baseOptions,
+      incomeStreams: [
+        { id: "ss", name: "Social Security", kind: "social-security", startAge: 62, annualAmount: 20000_00 },
+        { id: "pension", name: "Pension", kind: "other", startAge: 60, annualAmount: 10000_00 },
+      ],
+      filingStatus: "marriedFilingJointly",
+      federalTaxBrackets: loadFederalTaxBrackets(),
+      householdSize: 2,
+      federalPovertyGuidelines: loadFederalPovertyGuidelines(),
+      acaTargetPctFpl: 300,
+      medicareAge: 65,
+      fileModeSpend: { annualSpend: 120000_00, basis: null },
+    }
+    const timeline = (await checkDashboard(null, dataSource, accounts, options)).bridgeResults[0]?.timeline ?? []
+    const at = (age: number) => timeline.find((point) => point.age === age)
+    const inflation = (DEFAULT_MONTE_CARLO_ASSUMPTIONS.inflationMean ?? 0) + 1
+    // Whatever the withdrawals leave is the income: $10,000, then $30,000, of today's money.
+    expect(((at(61)?.magi ?? 0) - (at(61)?.grossTaxDeferredWithdrawal ?? 0)) / (10000_00 * inflation ** 6)).toBeCloseTo(1, 4)
+    expect(((at(63)?.magi ?? 0) - (at(63)?.grossTaxDeferredWithdrawal ?? 0)) / (30000_00 * inflation ** 8)).toBeCloseTo(1, 4)
+    // And the withdrawals make room for it, rather than going over the target.
+    expect(at(61)?.pctFPL).toBeCloseTo(300, 1)
+    expect(at(63)?.pctFPL).toBeCloseTo(300, 1)
+  })
+
   it("projects Bridge with the Inflation (mean) setting Monte Carlo runs with", async () => {
     const dataSource = fileAccountDataSource("accounts.csv", "name,balance\nBrokerage,500000.00\n")
     const accounts = classifyAccounts(await dataSource.fetchAccounts(), { accounts: [] }, "1970-01-01", null)

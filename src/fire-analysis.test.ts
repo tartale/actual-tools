@@ -782,19 +782,20 @@ describe("magiFinding", () => {
   it("states MAGI, marginal/effective rate, and the withdrawal/pension/SS breakdown", () => {
     const finding = magiFinding(59, 0, 20000_00, 60000_00, 0, "single", MAGI_TABLE, null)
     expect(finding.level).toBe("info")
-    // MAGI $77,000, marginal 22% (see estimateMagi's own equivalent test) -- 811000/7700000 = 10.5%.
-    expect(finding.title).toBe("age 59 -- est. MAGI $77,000.00 puts you in the 22% federal bracket (10.5% effective).")
+    // MAGI $80,000, marginal 22% (see estimateMagi's own equivalent test) -- 811000/7700000 = 10.5%.
+    expect(finding.title).toBe("age 59 -- est. MAGI $80,000.00 puts you in the 22% federal bracket (10.5% effective).")
     expect(finding.detail[0]).toBe("$60,000.00 tax-deferred, $0.00 pension, $17,000.00 taxable Social Security -- taxable income $60,900.00 after the standard deduction.")
-    expect(finding.detail[1]).toContain("not a line from Form 1040")
-    expect(finding.detail).toHaveLength(2)
+    expect(finding.detail[1]).toBe("MAGI also counts the $3,000.00 of Social Security that isn't taxed, as the ACA does.")
+    expect(finding.detail[2]).toContain("not a line from Form 1040")
+    expect(finding.detail).toHaveLength(3)
   })
 
   it("adds %FPL to the title when aca context is given", () => {
-    // MAGI $77,000 / $21,150 (household of 2: $15,650 + $5,500) = 364.07% -> 364.1%.
+    // MAGI $80,000 / $21,150 (household of 2: $15,650 + $5,500) = 378.25% -> 378.3%.
     const finding = magiFinding(59, 0, 20000_00, 60000_00, 0, "single", MAGI_TABLE, { targetGuideline: federalPovertyGuideline(2, POVERTY_TABLE) })
-    expect(finding.title).toBe("age 59 -- est. MAGI $77,000.00 (364.1% FPL) puts you in the 22% federal bracket (10.5% effective).")
+    expect(finding.title).toBe("age 59 -- est. MAGI $80,000.00 (378.3% FPL) puts you in the 22% federal bracket (10.5% effective).")
     // The detail lines are unaffected by aca -- the cliff itself is a chart marker, not text here.
-    expect(finding.detail).toHaveLength(2)
+    expect(finding.detail).toHaveLength(3)
   })
 
   it("adds a detail line when a Roth conversion contributed to MAGI", () => {

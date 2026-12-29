@@ -750,6 +750,11 @@ Bridge works out the share of gains every year; Monte Carlo's engine takes
 one fixed rate per account, so it uses the share expected at retirement.
 Yearly tax on dividends and fund distributions isn't modeled.
 
+**MAGI** is counted the way the ACA does: tax-deferred withdrawals, Roth
+conversions, pensions and realized gains, plus all of Social Security,
+including the part that isn't taxed. Pensions and Social Security grow with
+inflation here, as they do everywhere else in the plan.
+
 **Roth IRA contributed basis** (roth-ira only): under the ordering rule in
 IRC §408A(d)(4), a Roth IRA's own contributions (and conversions, not
 modeled here) can be withdrawn tax- and penalty-free at any age, before

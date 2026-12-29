@@ -1011,6 +1011,7 @@ export function magiFinding(
     title: `age ${retirementAge} -- est. MAGI ${formatUsd(estimate.magi)}${fplNote} puts you in the ${marginalPct}% federal bracket (${effectivePct}% effective).`,
     detail: [
       `${formatUsd(grossTaxDeferredWithdrawal)} tax-deferred, ${formatUsd(pensionIncome)} pension, ${formatUsd(estimate.taxableSocialSecurity)} taxable Social Security -- taxable income ${formatUsd(estimate.taxableIncome)} after the standard deduction.`,
+      ...(estimate.socialSecurityBenefit > estimate.taxableSocialSecurity ? [`MAGI also counts the ${formatUsd(estimate.socialSecurityBenefit - estimate.taxableSocialSecurity)} of Social Security that isn't taxed, as the ACA does.`] : []),
       // Only shown when it actually happened -- most plans never set the ACA floor this exists for.
       ...(rothConversionAmount > 0 ? [`Includes a ${formatUsd(rothConversionAmount)} Roth conversion to keep MAGI at the ACA subsidy floor.`] : []),
       ...(realizedGains > 0 ? [`MAGI includes ${formatUsd(realizedGains)} of investment gains, which are taxed at their own rate rather than in this bracket.`] : []),

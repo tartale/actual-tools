@@ -121,6 +121,7 @@ export interface MagiEstimate {
   // Long-term gains from selling taxable investments. Part of MAGI, but taxed at their own rates, so
   // left out of taxableIncome and every rate below.
   realizedGains: number
+  // As the ACA counts it: adjusted gross income plus the part of Social Security that isn't taxed.
   magi: number
   taxableIncome: number
   federalTax: number
@@ -129,8 +130,8 @@ export interface MagiEstimate {
 }
 
 // Function to estimate one year's MAGI and federal tax, combining every ordinary-income source this
-// app models. "MAGI" here is a practical approximation (AGI with nothing added back) -- good enough
-// to sanity-check against ACA/IRMAA thresholds, not a line from Form 1040. effectiveRate is what
+// app models. "MAGI" here is the ACA's (IRC Sec. 36B(d)(2)(B)): AGI plus untaxed Social Security -- the
+// only one of its add-backs this app knows about. Not a line from Form 1040. effectiveRate is what
 // simulateBridge's withdrawal gross-up actually needs applied to a NEW dollar of withdrawal --
 // marginalRate, not the blended rate on income already committed -- see marginalRateFor.
 export function estimateMagi(
@@ -142,7 +143,7 @@ export function estimateMagi(
   const realizedGains = income.realizedGains ?? 0
   const taxableSS = taxableSocialSecurity(income.socialSecurityBenefit, otherOrdinaryIncome + realizedGains, filingStatus)
   const ordinaryIncome = otherOrdinaryIncome + taxableSS
-  const magi = ordinaryIncome + realizedGains
+  const magi = otherOrdinaryIncome + income.socialSecurityBenefit + realizedGains
   const taxableIncome = Math.max(0, ordinaryIncome - table.standardDeduction[filingStatus])
   const federalTax = federalTaxOwed(taxableIncome, filingStatus, table)
   return {
