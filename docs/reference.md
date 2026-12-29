@@ -512,7 +512,7 @@ stop typing, so the right column stays live as you work. Each card is
 independently foldable and remembers its own fold state per browser
 across a reload, via a cookie, the same way which of Budget/Retirement
 was open already was. **Expand all**/**Collapse all** (the left
-column's own cards only — Analysis has its own single fold toggle,
+column's own cards, and the expense categories and accounts inside them — Analysis has its own single fold toggle,
 deliberately not swept up in a left-column bulk action) sits atop the
 left column — editing a field already triggers a re-check on its own, and
 in Actual mode a plain reload picks up a change made directly in Actual
