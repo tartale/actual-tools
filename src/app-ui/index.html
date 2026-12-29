@@ -475,6 +475,10 @@
                 <label for="mcSimulationCount">Simulation count<button type="button" class="help-icon" data-help="How many random scenarios to run. More simulations give a steadier result but take slightly longer.">?</button></label>
                 <input type="number" min="1" step="1" id="mcSimulationCount">
               </div>
+              <div class="field" id="chartHistoryYearsField">
+                <label for="chartHistoryYears">Chart history<button type="button" class="help-icon" data-help="How many years of your real account balances to show on the charts before today. It goes back only as far as your accounts have transactions.&#10;&#10;Set to 0 to start the charts at today. This only changes what's drawn, never the results.">?</button></label>
+                <div class="input-affix suffix-years"><input type="number" min="0" max="50" step="1" id="chartHistoryYears"></div>
+              </div>
             </div>
           </div>
           </div>

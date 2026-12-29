@@ -28,7 +28,7 @@ describe("detachedAccountDataSource", () => {
 
   it("has no trailing spend history for a made-up account -- always empty, never an error", async () => {
     const source = detachedAccountDataSource(accounts)
-    await expect(source.fetchAccountHistory(["a1"], 50)).resolves.toEqual({ historicalAges: [], balancesByAgeAndAccount: new Map() })
+    await expect(source.fetchAccountHistory(["a1"], 50, 5)).resolves.toEqual({ historicalAges: [], balancesByAgeAndAccount: new Map() })
   })
 
   it("works with an empty account list", async () => {

@@ -307,6 +307,7 @@ export interface CheckOptions {
   planToAge: number
   incomeStreams: readonly RetirementIncomeStream[]
   monteCarloAssumptions: MonteCarloAssumptions
+  chartHistoryYears: number
   // See fire-dashboard.ts's expenseAdjustmentFactorWithOverride/spendHistoryMonthsWithOverride
   // (both resolved once in app-server.ts's requirePlan) -- spendFromLocalSelection's only other
   // two inputs besides this one, entirely local.
@@ -543,7 +544,7 @@ export async function checkDashboard(
   // fetchAccountHistory doc comment (account-data-source.ts) for what determines this and why an
   // empty result (no history at all) is a normal, valid case, not something this caller needs to
   // special-case.
-  const { historicalAges, balancesByAgeAndAccount: historicalBalancesByAge } = await dataSource.fetchAccountHistory(portfolioIds, options.currentAge)
+  const { historicalAges, balancesByAgeAndAccount: historicalBalancesByAge } = await dataSource.fetchAccountHistory(portfolioIds, options.currentAge, options.chartHistoryYears)
   const monteCarloHistory = historicalAges.map((age) => ({
     age,
     totalBalance: portfolioIds.reduce((total, accountId) => total + (historicalBalancesByAge.get(age)?.get(accountId) ?? 0), 0),
