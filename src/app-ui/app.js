@@ -2119,6 +2119,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && bridgeTableColumnsPopoverOpen) closeBridgeTableColumnsPopover()
 })
 
+// Which of a year's figures each withdrawal-total column shows.
+const WITHDRAWAL_TOTAL_FIELDS = { taxDeferred: "grossTaxDeferredWithdrawal", taxable: "grossTaxableWithdrawal", taxFree: "grossTaxFreeWithdrawal" }
+
 // Every column the Bridge table can show, beyond Age (always shown -- it's the row key, not a
 // toggleable column). "kind" drives both bridgeTableHeaderCell/bridgeTableDataCell below; the
 // "account" columns are one per this plan's own portfolio accounts, so the full list has to be
@@ -2127,14 +2130,15 @@ document.addEventListener("keydown", (e) => {
 // one may reinvest required distributions into an account the others never need.
 function bridgeTableColumnDefs(results) {
   const accounts = new Map(results.flatMap((result) => result.accounts).map((account) => [account.id, account]))
+  const converts = results.some((result) => result.timeline?.some((point) => point.rothConversionAmount != null))
   return [
     { id: "expenses", label: "Expenses", kind: "expenses" },
     { id: "taxDeferred", label: "Tax-deferred", kind: "taxDeferred" },
-    // Right next to Tax-deferred, not off with the summary/MAGI columns further down -- it's the
-    // same kind of tax-deferred-account activity (issue #29's ACA subsidy floor), just a transfer
-    // instead of a withdrawal.
-    { id: "rothConversion", label: "Roth conversion", kind: "rothConversion" },
-    { id: "nonTaxable", label: "Non-taxable", kind: "nonTaxable" },
+    // Next to Tax-deferred as the same accounts' money, moved rather than withdrawn. Only a plan with
+    // an ACA subsidy floor ever converts any.
+    ...(converts ? [{ id: "rothConversion", label: "Roth conversion", kind: "rothConversion" }] : []),
+    { id: "taxable", label: "Taxable", kind: "taxable" },
+    { id: "taxFree", label: "Tax-free", kind: "taxFree" },
     { id: "pctFPL", label: "%FPL", kind: "pctFPL" },
     { id: "magi", label: "MAGI", kind: "magi" },
     ...[...accounts.values()].map((account) => ({ id: `account:${account.id}`, label: account.name, kind: "account", account })),
@@ -2146,10 +2150,10 @@ function bridgeTableColumnDefs(results) {
 // ordered, comma-joined list where a `-` prefix means "in the picker's list, but not currently
 // shown" (so one cookie value carries both the full picker order AND the visible subset, rather
 // than needing two separate ones that could drift out of sync with each other). A column id no
-// longer present in defs (an account renamed or removed since) is silently dropped; one that's
-// never been seen before (a brand new account, on a saved cookie from before it existed) is
-// appended at the end, unselected, so it's discoverable in the picker without silently widening
-// the table underneath whoever's looking at it right now. A first-ever visit (no cookie yet)
+// longer present in defs (an account renamed or removed since) is silently dropped; an
+// account that's never been seen before is appended at the end, unselected, so it's discoverable in
+// the picker without silently widening the table. Any other new column is shown, in its usual place
+// after the one before it: those carry the year's totals, which shouldn't go missing. A first-ever visit (no cookie yet)
 // defaults to every column, all selected, in bridgeTableColumnDefs' own order -- the table's own
 // horizontal scroll (and the picker itself, to trim it back down) is what absorbs a wide portfolio
 // from there, rather than a narrower default guessing which few columns matter most.
@@ -2172,8 +2176,14 @@ function bridgeTableColumnState(defs) {
     order.push(id)
     if (isSelected) selected.add(id)
   })
-  defs.forEach((col) => {
-    if (!order.includes(col.id)) order.push(col.id)
+  defs.forEach((col, index) => {
+    if (order.includes(col.id)) return
+    if (col.kind === "account") {
+      order.push(col.id)
+      return
+    }
+    order.splice(index === 0 ? 0 : order.indexOf(defs[index - 1].id) + 1, 0, col.id)
+    selected.add(col.id)
   })
   return { order, selected }
 }
@@ -2186,12 +2196,12 @@ function saveBridgeTableColumnState(order, selected) {
 }
 
 // Function to build one column's own header <th>. An account column's chip is its tax treatment; the
-// two withdrawal columns' says they're totals across accounts, where an account's own is a balance.
+// withdrawal columns' says they're totals across accounts, where an account's own is a balance.
 function bridgeTableHeaderCell(col) {
   if (col.kind === "account") {
     return `<th>${bridgeTableHeaderLines(col.label, col.account.taxTreatment ?? "\u00a0", col.account.taxTreatment ?? "skeleton-chip")}</th>`
   }
-  // Tax-deferred/non-taxable are GROSS (pre-tax) withdrawal figures, same as every account
+  // Tax-deferred/taxable are GROSS (pre-tax) withdrawal figures, same as every account
   // column's own balance -- can legitimately exceed that year's Expenses once an account's own
   // tax rate (and any early-withdrawal penalty) is backed out, since covering $60,000 of real
   // spend from a 22%-taxed account means actually withdrawing ~$76,900 gross. Not obvious just
@@ -2200,8 +2210,8 @@ function bridgeTableHeaderCell(col) {
   if (col.kind === "rothConversion") {
     return `<th title="Money moved from a traditional account to a Roth one this year to keep MAGI at the ACA subsidy floor -- a transfer, not a withdrawal, so it doesn't fund any of that year's spending">${escapeHtml(col.label)}</th>`
   }
-  const title = col.kind === "taxDeferred" || col.kind === "nonTaxable" ? ` title="Gross (pre-tax) withdrawal -- can exceed Expenses once the account's own tax rate is backed out${col.kind === "taxDeferred" ? ", or when required minimum distributions are more than you need" : ""}"` : ""
-  if (title) return `<th${title}>${bridgeTableHeaderLines(col.label, "total withdrawn", "total")}</th>`
+  const title = col.kind === "taxDeferred" || col.kind === "taxable" ? ` title="Gross (pre-tax) withdrawal -- can exceed Expenses once the account's own tax rate is backed out${col.kind === "taxDeferred" ? ", or when required minimum distributions are more than you need" : ""}"` : ""
+  if (WITHDRAWAL_TOTAL_FIELDS[col.kind] != null) return `<th${title}>${bridgeTableHeaderLines(col.label, "total withdrawn", "total")}</th>`
   return `<th>${escapeHtml(col.label)}</th>`
 }
 // Function to build a two-line header: the column's name, with a chip under it saying what kind of
@@ -2230,8 +2240,9 @@ function bridgeTableDataCell(col, point, isPrivate) {
       return `<td class="bt-num${locked ? " bt-locked" : ""}"${title}>${moneySpan(balance)}</td>`
     }
     case "taxDeferred":
-    case "nonTaxable": {
-      const gross = col.kind === "taxDeferred" ? point.grossTaxDeferredWithdrawal : point.grossNonTaxDeferredWithdrawal
+    case "taxable":
+    case "taxFree": {
+      const gross = point[WITHDRAWAL_TOTAL_FIELDS[col.kind]]
       if (gross == null) return `<td class="bt-num">—</td>`
       // This figure is GROSS (pre-tax) -- it can legitimately exceed Expenses (what's actually
       // available to spend, after tax) once the tax owed on withdrawing it is backed out. Spelled
@@ -2240,7 +2251,7 @@ function bridgeTableDataCell(col, point, isPrivate) {
       const required = col.kind === "taxDeferred" ? point.requiredDistributions : null
       const requiredNote = required != null ? ` ${escapeHtml(moneyMaskText(usd(required), isPrivate))} of it is required minimum distributions, and what you don't need is reinvested.` : ""
       const title =
-        point.projectedSpend != null
+        point.projectedSpend != null && col.kind !== "taxFree"
           ? ` title="Gross (pre-tax) withdrawal -- this year's Expenses (what's actually available to spend, after tax): ${escapeHtml(moneyMaskText(usd(point.projectedSpend), isPrivate))}. The difference covers the tax owed on this withdrawal.${requiredNote}"`
           : ""
       return `<td class="bt-num"${title}>${moneySpan(gross)}</td>`
@@ -2465,9 +2476,9 @@ function downloadBridgeTableCsv(result, rows, columns) {
       case "account":
         return dollars(point.balancesByAccountId?.[col.account.id])
       case "taxDeferred":
-        return dollars(point.grossTaxDeferredWithdrawal)
-      case "nonTaxable":
-        return dollars(point.grossNonTaxDeferredWithdrawal)
+      case "taxable":
+      case "taxFree":
+        return dollars(point[WITHDRAWAL_TOTAL_FIELDS[col.kind]])
       case "rothConversion":
         return dollars(point.rothConversionAmount)
       case "pctFPL":
