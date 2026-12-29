@@ -506,7 +506,8 @@ column — **Portfolio**/**Spend**, and **Analysis**'s Bridge
 and Monte Carlo charts — is where you watch the result, and it stays
 pinned in place (`position: sticky`) as the left column scrolls, so
 tweaking a field never means scrolling down to see its effect and back
-up to keep editing. Editing a field re-runs the same
+up to keep editing. The Bridge chart lightly shades the years a scenario's
+income is over the ACA subsidy limit (400% FPL) before Medicare age. Editing a field re-runs the same
 `/api/retirement/check` call every card reads from, a beat after you
 stop typing, so the right column stays live as you work. Each card is
 independently foldable and remembers its own fold state per browser
@@ -524,7 +525,9 @@ moves there and back, so its hover/tooltip keeps working unchanged. Bridge
 also has a **View as table** toggle (issue #25) next to its zoom button:
 one row per age with a column per account (plus the year's
 total tax-deferred, taxable and tax-free withdrawals, %FPL, MAGI, and Roth
-conversions if the plan makes any), reorderable and
+conversions if the plan makes any; %FPL stops at Medicare age, and a
+locked account's cells are grayed out until it opens or its 72(t)
+payments start), reorderable and
 individually hideable via the **Columns** picker, with an **Export CSV**
 of the real, unmasked figures regardless of privacy mode. Which scenario
 (when comparing more than one retirement age) and which view — chart or

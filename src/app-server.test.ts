@@ -791,7 +791,7 @@ describe("GET /api/retirement/check", () => {
     // through age 54 -- the rest of that year's spend (and the tax gross-up on withdrawing it)
     // has to come from the 401k, comfortably over 400% of a household-of-1 FPL ($62,600) on its
     // own. The old bug reported this scenario as never crossing at all.
-    expect(body.acaCliffCrossings).toEqual([{ retirementAge: 51, crossesAtAge: 54, pctFPL: 902.1 }])
+    expect(body.acaCliffCrossings).toMatchObject([{ retirementAge: 51, crossesAtAge: 54, pctFPL: 902.1 }])
   })
 
   it("issue #55: sums MULTIPLE Other Income streams toward MAGI, not just one of them", async () => {

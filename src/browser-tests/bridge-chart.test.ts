@@ -630,6 +630,37 @@ describe.skipIf(!browser)("Bridge table view in a browser", () => {
     expect(errors).toEqual([])
   }, 60000)
 
+  it("shades the years over the ACA limit, and doesn't gray out an account paying out under 72(t)", async () => {
+    const { page: ui, errors } = await openRetirementPage([55, 57])
+    await ui.waitForSelector(".bridge-chart", { timeout: 20000 })
+    expect(await ui.locator(".bridge-aca-over, .bridge-key-aca-over").count()).toBe(0)
+
+    await ui.route("**/api/retirement/check", async (route) => {
+      const response = await route.fetch()
+      const body = (await response.json()) as { acaCliffCrossings: unknown[]; bridgeResults: { retirementAge: number; accounts: { id: string; seppStartAge: number | null }[] }[] }
+      const over = (retirementAge: number, crossesAtAge: number, lastAgeOver: number) => ({ retirementAge, crossesAtAge, lastAgeOver, pctFPL: 450 })
+      body.acaCliffCrossings = [over(55, 55, 57), over(57, 57, 58), over(57, 62, 62)]
+      for (const result of body.bridgeResults) {
+        for (const account of result.accounts) if (account.id === "401k") account.seppStartAge = result.retirementAge
+      }
+      await route.fulfill({ response, json: body })
+    })
+    await ui.reload()
+    await ui.waitForSelector(".bridge-aca-over", { state: "attached", timeout: 20000 })
+    // Overlapping scenarios share one band: 55 up to 59, and 62 up to 63.
+    const widths = await ui.locator(".bridge-aca-over").evaluateAll((bands) => bands.map((band) => Number(band.getAttribute("width"))))
+    expect(widths).toHaveLength(2)
+    expect((widths[0] as number) / (widths[1] as number)).toBeCloseTo(4, 1)
+    expect(await ui.locator(".bridge-key-aca-over").count()).toBe(1)
+
+    await ui.locator("#bridgeViewToggle").click()
+    await ui.waitForSelector(".bridge-table-el td .money", { timeout: 20000 })
+    // The scenario shown is retiring at 55: locked while working, then not, whatever the other's start.
+    const lockedAges = await ui.locator(".bridge-table-el tbody tr:has(.bt-locked) .bt-age").allTextContents()
+    expect(lockedAges).toEqual(["50", "51", "52", "53", "54"])
+    expect(errors).toEqual([])
+  }, 60000)
+
   it("has a Roth conversion column only when the plan converts", async () => {
     const { page: ui, errors } = await openRetirementPage([65])
     await ui.waitForSelector(".bridge-chart", { timeout: 20000 })

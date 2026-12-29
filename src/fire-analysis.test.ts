@@ -254,8 +254,8 @@ describe("simulateBridge", () => {
     ]
     const result = simulateBridge(accounts, 50, 50, 51, 10, 0)
     expect(result.accounts).toEqual([
-      { id: "cash", name: "Brokerage", isTaxDeferred: false, taxTreatment: "taxable", accessAge: null },
-      { id: "401k", name: "401k", isTaxDeferred: true, taxTreatment: "tax-deferred", accessAge: 59 },
+      { id: "cash", name: "Brokerage", isTaxDeferred: false, taxTreatment: "taxable", accessAge: null, seppStartAge: null },
+      { id: "401k", name: "401k", isTaxDeferred: true, taxTreatment: "tax-deferred", accessAge: 59, seppStartAge: null },
     ])
   })
 
@@ -695,6 +695,7 @@ describe("72(t) payments", () => {
 
   it("pay the scheduled amount and no more, until the later of five years or the normal access age", () => {
     const result = run([ira(), cash], 80_000_00)
+    expect(result.accounts.map((each) => [each.id, each.seppStartAge])).toEqual([["ira", 54], ["cash", null]])
     // 54 through 58 on schedule with cash covering the rest, then the account is open at 59.
     expect(drawn(result, "ira").slice(0, 5)).toEqual([50000, 50000, 50000, 50000, 50000])
     expect(drawn(result, "cash").slice(0, 5)).toEqual([30000, 30000, 30000, 30000, 30000])

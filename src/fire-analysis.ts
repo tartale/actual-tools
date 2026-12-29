@@ -453,8 +453,9 @@ export interface BridgeResult {
   // -- lets a client build per-account table columns/headers (see BridgeYear's own
   // balancesByAccountId/withdrawalsByAccountId) without a second round trip for account metadata.
   // Same order every time (accounts' own array order), so a column layout built from this once
-  // stays valid across every point in timeline/accumulation.
-  accounts: { id: string; name: string; isTaxDeferred: boolean; taxTreatment: TaxTreatment; accessAge: number | null }[]
+  // stays valid across every point in timeline/accumulation. seppStartAge is when 72(t) payments
+  // begin to open the account ahead of its accessAge, null without any.
+  accounts: { id: string; name: string; isTaxDeferred: boolean; taxTreatment: TaxTreatment; accessAge: number | null; seppStartAge: number | null }[]
 }
 
 export interface BridgeYear {
@@ -952,7 +953,7 @@ export function simulateBridge(
     // snapshot balance per account) -- the caller (checkDashboard) fills this in itself, the same
     // way it already attaches retirementAge-independent data like ruleOf55Boosts.
     history: [],
-    accounts: (reinvested ? accounts : planAccounts).map((account) => ({ id: account.id, name: account.name, isTaxDeferred: account.isTaxDeferred, taxTreatment: account.taxTreatment, accessAge: account.accessAge })),
+    accounts: (reinvested ? accounts : planAccounts).map((account) => ({ id: account.id, name: account.name, isTaxDeferred: account.isTaxDeferred, taxTreatment: account.taxTreatment, accessAge: account.accessAge, seppStartAge: account.sepp?.startAge ?? null })),
   }
 }
 
