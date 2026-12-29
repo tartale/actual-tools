@@ -2185,12 +2185,11 @@ function saveBridgeTableColumnState(order, selected) {
   }
 }
 
-// Function to build one column's own header <th> -- an account column additionally carries its
-// tax-treatment chip (see the account-head CSS for why that lives on an inner span, not the <th>
-// itself).
+// Function to build one column's own header <th>. An account column's chip is its tax treatment; the
+// two withdrawal columns' says they're totals across accounts, where an account's own is a balance.
 function bridgeTableHeaderCell(col) {
   if (col.kind === "account") {
-    return `<th class="bt-account-head"><span class="bt-account-head-inner"><span class="bt-account-name">${escapeHtml(col.label)}</span><span class="chip ${col.account.taxTreatment}">${col.account.taxTreatment}</span></span></th>`
+    return `<th>${bridgeTableHeaderLines(col.label, col.account.taxTreatment ?? "\u00a0", col.account.taxTreatment ?? "skeleton-chip")}</th>`
   }
   // Tax-deferred/non-taxable are GROSS (pre-tax) withdrawal figures, same as every account
   // column's own balance -- can legitimately exceed that year's Expenses once an account's own
@@ -2202,7 +2201,13 @@ function bridgeTableHeaderCell(col) {
     return `<th title="Money moved from a traditional account to a Roth one this year to keep MAGI at the ACA subsidy floor -- a transfer, not a withdrawal, so it doesn't fund any of that year's spending">${escapeHtml(col.label)}</th>`
   }
   const title = col.kind === "taxDeferred" || col.kind === "nonTaxable" ? ` title="Gross (pre-tax) withdrawal -- can exceed Expenses once the account's own tax rate is backed out${col.kind === "taxDeferred" ? ", or when required minimum distributions are more than you need" : ""}"` : ""
-  return `<th${title}>${escapeHtml(col.label)}</th>`
+  if (title) return `<th${title}>${bridgeTableHeaderLines(col.label, "total withdrawn", "total")}</th>`
+  return `<th>${escapeHtml(col.label)}</th>`
+}
+// Function to build a two-line header: the column's name, with a chip under it saying what kind of
+// column it is.
+function bridgeTableHeaderLines(label, chip, chipClass) {
+  return `<span class="bt-head-lines"><span>${escapeHtml(label)}</span><span class="chip ${chipClass}">${escapeHtml(chip)}</span></span>`
 }
 // Function to build one column's own <td> for a given row -- isPrivate only matters for the
 // account column's own title-attribute withdrawal tooltip (see its own doc comment on why that
@@ -2964,38 +2969,15 @@ function renderChartSkeleton(ariaLabel, currentAge, historyYears, planToAge, ret
 }
 
 // Function to render the Bridge table's own loading placeholder, when the table view (not the
-// chart) is active -- an empty table with the SAME columns (order and selection, from the
-// persisted cookie bridgeTableColumnState reads) and row age labels the real table
-// (renderBridgeTable) will show once /api/retirement/check actually returns, so the panel doesn't
-// visibly reflow once real data lands -- the same reasoning renderChartSkeleton's own doc comment
-// gives for drawing everything that doesn't truly depend on the response for real. Account
-// columns use portfolioAccounts (id/name only, from skeletonInputsFrom) rather than a real
-// BridgeResult's own accounts projection, which doesn't exist yet -- so these headers skip the
-// tax-treatment chip a real column would carry; a loading placeholder doesn't need it, and
-// tax-treatment isn't known this early anyway.
+// chart) is active -- an empty table with the same columns and headers, and the same row ages, as
+// the real one (renderBridgeTable) will have once /api/retirement/check returns, so nothing moves
+// when it does. An account's tax treatment isn't known this early, so its chip is a blank one.
 function renderBridgeTableSkeleton(currentAge, planToAge, portfolioAccounts) {
-  const defs = [
-    { id: "taxDeferred", label: "Tax-deferred", kind: "static" },
-    // Kept in the SAME position bridgeTableColumnDefs' own real version uses -- ids/order have to
-    // match exactly for the persisted cookie's column selection/order to carry over cleanly once
-    // the real table replaces this skeleton.
-    { id: "rothConversion", label: "Roth conversion", kind: "static" },
-    { id: "nonTaxable", label: "Non-taxable", kind: "static" },
-    { id: "pctFPL", label: "%FPL", kind: "static" },
-    { id: "magi", label: "MAGI", kind: "static" },
-    { id: "expenses", label: "Expenses", kind: "static" },
-    ...portfolioAccounts.map((account) => ({ id: `account:${account.id}`, label: account.name, kind: "account" })),
-  ]
+  const defs = bridgeTableColumnDefs([{ accounts: portfolioAccounts }])
   const { order, selected } = bridgeTableColumnState(defs)
   const columns = order.map((id) => defs.find((col) => col.id === id)).filter((col) => col != null && selected.has(col.id))
 
-  const headHtml = columns
-    .map((col) =>
-      col.kind === "account"
-        ? `<th class="bt-account-head"><span class="bt-account-head-inner"><span class="bt-account-name">${escapeHtml(col.label)}</span></span></th>`
-        : `<th>${escapeHtml(col.label)}</th>`,
-    )
-    .join("")
+  const headHtml = columns.map(bridgeTableHeaderCell).join("")
   const cellsHtml = columns.map(() => `<td class="bt-num"><span class="skeleton-bar" style="width:70%"></span></td>`).join("")
   const rowsHtml = []
   for (let age = currentAge; age <= planToAge; age++) {
@@ -3422,30 +3404,24 @@ document.getElementById("fileModeSpendSourceTransactions").addEventListener("cha
 // 2026-09-22 doc comment -- so there's no separate transactions-specific status to track here).
 let CURRENT_TRANSACTIONS_FILE_NAME = null
 
-document.getElementById("expenseCategoriesExpandAll").addEventListener("click", () => {
+// Functions to fold or unfold every expense category group, or every account, at once -- shared by
+// each list's own Expand/Collapse all and the page's.
+function setAllExpenseCategoriesFolded(folded) {
   if (!EXPENSE_CATEGORY_GROUPS) return
-  EXPENSE_CATEGORY_GROUPS.forEach((group) => EXPENSE_CATEGORY_FOLDS.delete(group.id))
+  EXPENSE_CATEGORY_GROUPS.forEach((group) => (folded ? EXPENSE_CATEGORY_FOLDS.add(group.id) : EXPENSE_CATEGORY_FOLDS.delete(group.id)))
   saveExpenseCategoryFolds()
   renderExpenseCategoryPicker()
-})
-document.getElementById("expenseCategoriesCollapseAll").addEventListener("click", () => {
-  if (!EXPENSE_CATEGORY_GROUPS) return
-  EXPENSE_CATEGORY_GROUPS.forEach((group) => EXPENSE_CATEGORY_FOLDS.add(group.id))
-  saveExpenseCategoryFolds()
-  renderExpenseCategoryPicker()
-})
-document.getElementById("accountsExpandAll").addEventListener("click", () => {
+}
+function setAllAccountsFolded(folded) {
   if (!STATE) return
-  STATE.accounts.forEach((account) => ACCOUNT_FOLDS.delete(account.id))
+  STATE.accounts.forEach((account) => (folded ? ACCOUNT_FOLDS.add(account.id) : ACCOUNT_FOLDS.delete(account.id)))
   saveAccountFolds()
   renderAccounts()
-})
-document.getElementById("accountsCollapseAll").addEventListener("click", () => {
-  if (!STATE) return
-  STATE.accounts.forEach((account) => ACCOUNT_FOLDS.add(account.id))
-  saveAccountFolds()
-  renderAccounts()
-})
+}
+document.getElementById("expenseCategoriesExpandAll").addEventListener("click", () => setAllExpenseCategoriesFolded(false))
+document.getElementById("expenseCategoriesCollapseAll").addEventListener("click", () => setAllExpenseCategoriesFolded(true))
+document.getElementById("accountsExpandAll").addEventListener("click", () => setAllAccountsFolded(false))
+document.getElementById("accountsCollapseAll").addEventListener("click", () => setAllAccountsFolded(true))
 // Quotes a CSV/TSV cell the same way the server's own escapeDelimitedCell does (see
 // file-account-data-source.ts) -- wraps in double quotes (doubling any internal quote) whenever the
 // value contains the delimiter, a quote, or a newline.
@@ -3977,14 +3953,15 @@ document.querySelectorAll(".card-fold-toggle").forEach((toggle) => {
     saveSectionFolds()
   })
 })
-document.getElementById("expandAllBtn").addEventListener("click", () => {
-  RETIREMENT_SECTIONS.forEach((name) => setSectionFolded(name, false))
+// Function to fold or unfold every card, along with the lists inside them.
+function setEverythingFolded(folded) {
+  RETIREMENT_SECTIONS.forEach((name) => setSectionFolded(name, folded))
   saveSectionFolds()
-})
-document.getElementById("collapseAllBtn").addEventListener("click", () => {
-  RETIREMENT_SECTIONS.forEach((name) => setSectionFolded(name, true))
-  saveSectionFolds()
-})
+  setAllExpenseCategoriesFolded(folded)
+  setAllAccountsFolded(folded)
+}
+document.getElementById("expandAllBtn").addEventListener("click", () => setEverythingFolded(false))
+document.getElementById("collapseAllBtn").addEventListener("click", () => setEverythingFolded(true))
 
 // --- Section switching (the sidebar's Budget/Retirement nav) ---
 
