@@ -1,3 +1,5 @@
+import { seppAmount } from "./fire-sepp.ts"
+import type { IrsLifeExpectancyTable } from "./irs-life-expectancy.ts"
 import { addMonthsToDate, formatUsd } from "./actual-helpers.ts"
 import { contributionsInYear, costBasisOf, isPortfolioCategory } from "./fire-accounts.ts"
 import type { ClassifiedAccount, TaxTreatment } from "./fire-accounts.ts"
@@ -72,6 +74,58 @@ export function calculateMortgagePayoff(details: MortgageDetails, asOf: Date = n
   return { monthsRemaining: monthsUntil(payoffDate, asOf), payoffDate }
 }
 
+// A 72(t) election as the simulations apply it. From startAge up to (not including) endAge the
+// account pays out its scheduled amount every year, needed or not, and is otherwise still locked:
+// taking more or less than the schedule breaks the election and brings the penalty back for every
+// payment already made.
+export interface SeppSchedule {
+  startAge: number
+  endAge: number
+  // The RMD method works its payment out again from each year's balance; amortization fixes it once.
+  recalculated: boolean
+  payment: (balance: number, age: number) => number
+}
+
+// How long 72(t) payments have to continue, at the least.
+const SEPP_MINIMUM_YEARS = 5
+
+// Function to work out an account's 72(t) schedule for one retirement age, or null when it has none
+// that matters: not elected, or already open some other way by the time it would start. Payments
+// start at retirement at the earliest, since nobody would elect them while still earning. Null
+// without the IRS life expectancy table too, which leaves the account locked until its normal age.
+function seppScheduleFor(account: ClassifiedAccount, retirementAge: number, table: IrsLifeExpectancyTable | null): SeppSchedule | null {
+  const { seppMethod, seppStartAge, seppInterestRate } = account
+  const accessAge = effectiveAccessAge(account, retirementAge)
+  if (seppMethod == null || seppStartAge == null || table == null || accessAge == null || account.accessAge == null) return null
+  const startAge = Math.max(seppStartAge, retirementAge)
+  if (startAge >= accessAge) return null
+  return {
+    startAge,
+    endAge: Math.max(startAge + SEPP_MINIMUM_YEARS, account.accessAge),
+    recalculated: seppMethod === "rmd",
+    payment: (balance, age) => seppAmount(seppMethod, balance, age, seppInterestRate, table),
+  }
+}
+
+// Function to work out how much of an account its 72(t) payments add up to by the time they end, as
+// a share of its balance today. For Monte Carlo, whose engine can only open a whole pot at an age:
+// that share opens at the start and the rest stays locked until the end.
+export function seppShareOf(account: BridgeAccount): number {
+  if (account.sepp == null) return 0
+  const { startAge, endAge, recalculated, payment } = account.sepp
+  const opening = 100_000_000_000 // Payments scale with the balance, so any large one gives the share.
+  let balance = opening
+  let scheduled: number | null = null
+  let share = 0
+  for (let age = startAge; age < endAge; age++) {
+    if (scheduled == null || recalculated) scheduled = payment(balance, age)
+    const paid = Math.min(balance, scheduled)
+    share += paid / opening / Math.pow(1 + account.returnMean, age - startAge)
+    balance = (balance - paid) * (1 + account.returnMean)
+  }
+  return Math.min(1, share)
+}
+
 // One portfolio account reduced to just what the bridge projection needs. accessAge here is
 // already Rule-of-55 adjusted (see effectiveAccessAge) -- this type deliberately has no notion of
 // why an age is what it is.
@@ -110,6 +164,8 @@ export interface BridgeAccount {
   // both Actual's own Monte Carlo widget AND this app's bridge/MAGI simulation, instead of the two
   // silently disagreeing about draw order. See allocateWithdrawal below for how this is applied.
   withdrawalOrder: number | null
+  // Null unless this account pays out under a 72(t) election -- see seppScheduleFor.
+  sepp: SeppSchedule | null
   // Whether this account's own ClassifiedAccount.taxTreatment is "tax-deferred" -- set by
   // toBridgeAccounts. simulateBridge itself has no notion of WHY this matters (fire-generate.ts's
   // %FPL ceiling is the one caller that does -- see allocateWithdrawal's own taxDeferredCap
@@ -210,16 +266,18 @@ export interface WithdrawalAllocation {
 //      actually capped when the need-driven gross would exceed taxDeferredCap; otherwise this
 //      just covers the real need normally, same as an uncapped tier would (never draws MORE than
 //      needed just because the cap allows it).
-//   2. non-taxable, UNCAPPED, for whatever's left of netNeed after (1) -- never throttled: using
-//      it never raises MAGI, so there's no reason to hold any of it back once (1)'s own capacity
-//      (real need, or the cap, whichever binds first) is used up.
+//   2. everything else, for whatever's left of netNeed after (1). Selling an account with a cost
+//      basis realizes gains, which raise MAGI, so once those reach gainsCap the rest comes from
+//      accounts that realize none (cash, Roth), and goes past the cap only when those run out.
+//      Without gains to limit, nothing here is held back.
 //   3. tax-deferred AGAIN, past its own cap, for whatever's STILL left once non-taxable is ALSO
 //      exhausted -- a real spending need beats a MAGI target, the same "last resort" principle
 //      withdrawalOrder's own overflow already uses (see coreAllocate's sequential branch).
 export function allocateWithdrawal(
-  accounts: readonly { balance: number; withdrawalTaxRate: number; withdrawalOrder: number | null; isTaxDeferred: boolean }[],
+  accounts: readonly { balance: number; withdrawalTaxRate: number; withdrawalOrder: number | null; isTaxDeferred: boolean; realizedGainShare?: number }[],
   netNeed: number,
   taxDeferredCap: number | null = null,
+  gainsCap: number | null = null,
 ): WithdrawalAllocation {
   const totalNetCapacity = accounts.reduce((total, account) => total + account.balance * (1 - account.withdrawalTaxRate), 0)
   const grossByIndex: number[] = accounts.map(() => 0)
@@ -284,8 +342,26 @@ export function allocateWithdrawal(
   const taxDeferredSubset = taxDeferredIdx.map((index) => ({ ...(accounts[index] as (typeof accounts)[number]), balance: remainingBalance[index] as number }))
   const neededGrossTotal = coreAllocate(taxDeferredSubset, remaining).grossByIndex.reduce((sum, gross) => sum + gross, 0)
   remaining -= neededGrossTotal <= taxDeferredCap ? allocateAmong(taxDeferredIdx, remaining) : allocateAmongGrossCapped(taxDeferredIdx, taxDeferredCap)
-  // Tier 2: non-taxable, uncapped, for whatever's left.
-  remaining -= allocateAmong(nonTaxDeferredIdx, remaining)
+  // Tier 2: everything else, for whatever's left, holding gains to gainsCap where it can.
+  const gainShareAt = (index: number): number => (accounts[index] as (typeof accounts)[number]).realizedGainShare ?? 0
+  const unlimited = nonTaxDeferredIdx.map((index) => remainingBalance[index] as number)
+  const covered = allocateAmong(nonTaxDeferredIdx, remaining)
+  const gains = nonTaxDeferredIdx.reduce((sum, index) => sum + (grossByIndex[index] as number) * gainShareAt(index), 0)
+  if (gainsCap == null || gains <= gainsCap) {
+    remaining -= covered
+  } else {
+    // Over the cap: keep each account's share of the gains but scale them all down to fit, then
+    // cover the difference from accounts that realize none before coming back for more.
+    const kept = gainsCap / gains
+    nonTaxDeferredIdx.forEach((index, position) => {
+      const gross = gainShareAt(index) > 0 ? (grossByIndex[index] as number) * kept : 0
+      grossByIndex[index] = gross
+      remainingBalance[index] = (unlimited[position] as number) - gross
+      remaining -= gross * (1 - (accounts[index] as (typeof accounts)[number]).withdrawalTaxRate)
+    })
+    remaining -= allocateAmong(nonTaxDeferredIdx.filter((index) => gainShareAt(index) === 0), remaining)
+    remaining -= allocateAmong(nonTaxDeferredIdx.filter((index) => gainShareAt(index) > 0), remaining)
+  }
   // Tier 3: tax-deferred again, overflow past the cap -- last resort, only once non-taxable is
   // ALSO exhausted.
   allocateAmong(taxDeferredIdx, remaining)
@@ -533,9 +609,15 @@ export function simulateBridge(
   // allocateWithdrawal's own tiers require. undefined (the default) means no HSA is ever
   // restricted, unchanged from before this parameter existed.
   hsaWithdrawalCapAt?: (age: number) => ReadonlyMap<string, number>,
+  // The other half of taxDeferredWithdrawalCapAt's MAGI ceiling: how much gain the year has room
+  // for, given the tax-deferred money it has to take regardless (72(t) payments).
+  realizedGainsCapAt?: (age: number, grossTaxDeferredWithdrawal: number) => number | null,
 ): BridgeResult {
   const balances = accounts.map((account) => account.balance)
   const costBases = accounts.map((account) => account.costBasis)
+  const seppPayments: (number | null)[] = accounts.map(() => null)
+  // After-tax money a 72(t) payment brought in beyond what its year needed, kept for the next.
+  let carriedCash = 0
   // Every account's own current balance, keyed by id -- snapshotted onto each BridgeYear alongside
   // the aggregate accessible/locked split (see BridgeYear's own balancesByAccountId doc comment).
   const balancesByAccountId = (): Record<string, number> => Object.fromEntries(accounts.map((account, index) => [account.id, balances[index] as number]))
@@ -543,7 +625,7 @@ export function simulateBridge(
   // Shared by the retirement-age split below and the timeline recording further down, so the two
   // never disagree about what "accessible at this age" means.
   const splitAt = (age: number): { accessible: number; locked: number } => {
-    let accessible = 0
+    let accessible = carriedCash
     let locked = 0
     accounts.forEach((account, index) => {
       if (isAccessible(account, age)) {
@@ -636,7 +718,24 @@ export function simulateBridge(
     } else {
       const reachable = accounts.map((account, index) => index).filter((index) => isAccessible(accounts[index] as BridgeAccount, age))
       const reachableTotal = reachable.reduce((total, index) => total + (balances[index] as number), 0)
-      if (reachableTotal <= FUNDING_TOLERANCE_CENTS) {
+      // 72(t) payments come out first and whether or not they're needed.
+      const seppWithdrawalsByAccountId: Record<string, number> = {}
+      let seppTaxDeferred = 0
+      let seppTotal = 0
+      let cash = carriedCash
+      accounts.forEach((account, index) => {
+        if (account.sepp == null || age < account.sepp.startAge || age >= account.sepp.endAge) return
+        if (seppPayments[index] == null || account.sepp.recalculated) seppPayments[index] = account.sepp.payment(balances[index] as number, age)
+        const paid = Math.min(balances[index] as number, seppPayments[index])
+        balances[index] = (balances[index] as number) - paid
+        seppWithdrawalsByAccountId[account.id] = paid
+        seppTotal += paid
+        if (account.isTaxDeferred) seppTaxDeferred += paid
+        cash += paid * (1 - withdrawalTaxRateAt(account, age))
+      })
+      const cashUsed = Math.min(cash, spend)
+      carriedCash = cash - cashUsed
+      if (reachableTotal <= FUNDING_TOLERANCE_CENTS && (cash === 0 || spend - cashUsed > FUNDING_TOLERANCE_CENTS)) {
         recordDepletion(age)
         break
       }
@@ -646,7 +745,7 @@ export function simulateBridge(
       const hsaCapsThisYear = hsaWithdrawalCapAt != null ? hsaWithdrawalCapAt(age) : null
       const restrictedIdx = hsaCapsThisYear != null ? reachable.filter((index) => hsaCapsThisYear.has((accounts[index] as BridgeAccount).id)) : []
       const unrestrictedIdx = restrictedIdx.length > 0 ? reachable.filter((index) => !restrictedIdx.includes(index)) : reachable
-      let remainingSpend = spend
+      let remainingSpend = spend - cashUsed
       const hsaWithdrawalsByAccountId: Record<string, number> = {}
       for (const index of restrictedIdx) {
         const account = accounts[index] as BridgeAccount
@@ -666,9 +765,13 @@ export function simulateBridge(
       const gainShares = unrestrictedIdx.map((index) => gainShareOf(balances[index] as number, costBases[index] ?? null))
       const withdrawable = unrestrictedIdx.map((index, position) => {
         const account = accounts[index] as BridgeAccount
-        return { balance: balances[index] as number, withdrawalTaxRate: withdrawalTaxRateAt(account, age, gainShares[position]), withdrawalOrder: account.withdrawalOrder, isTaxDeferred: account.isTaxDeferred }
+        return { balance: balances[index] as number, withdrawalTaxRate: withdrawalTaxRateAt(account, age, gainShares[position]), withdrawalOrder: account.withdrawalOrder, isTaxDeferred: account.isTaxDeferred, realizedGainShare: costBases[index] != null ? (gainShares[position] as number) : 0 }
       })
-      const allocateGiven = (gains: number) => allocateWithdrawal(withdrawable, remainingSpend, taxDeferredWithdrawalCapAt != null ? taxDeferredWithdrawalCapAt(age, gains) : null)
+      const gainsCap = realizedGainsCapAt != null ? realizedGainsCapAt(age, seppTaxDeferred) : null
+      const allocateGiven = (gains: number) => {
+        const cap = taxDeferredWithdrawalCapAt != null ? taxDeferredWithdrawalCapAt(age, gains) : null
+        return allocateWithdrawal(withdrawable, remainingSpend, cap != null ? Math.max(0, cap - seppTaxDeferred) : null, gainsCap)
+      }
       // Only an account with a cost basis says how much of a withdrawal is gain.
       const gainsFrom = ({ grossByIndex }: WithdrawalAllocation) =>
         unrestrictedIdx.reduce((sum, index, position) => sum + (costBases[index] != null ? (grossByIndex[position] as number) * (gainShares[position] as number) : 0), 0)
@@ -693,16 +796,18 @@ export function simulateBridge(
       if (thisYearBridge != null) {
         thisYearBridge.grossTaxDeferredWithdrawal = unrestrictedIdx.reduce(
           (sum, index, position) => sum + ((accounts[index] as BridgeAccount).isTaxDeferred ? (allocation.grossByIndex[position] as number) : 0),
-          0,
+          seppTaxDeferred,
         )
         // HSA's own capped draw folds in here too (isTaxDeferred is always false for it, same as
         // if it had gone through the normal allocation above), so this plus
         // grossTaxDeferredWithdrawal above still sums to every dollar withdrawn this year.
         thisYearBridge.grossNonTaxDeferredWithdrawal =
           unrestrictedIdx.reduce((sum, index, position) => sum + ((accounts[index] as BridgeAccount).isTaxDeferred ? 0 : (allocation.grossByIndex[position] as number)), 0) +
-          Object.values(hsaWithdrawalsByAccountId).reduce((sum, draw) => sum + draw, 0)
+          Object.values(hsaWithdrawalsByAccountId).reduce((sum, draw) => sum + draw, 0) +
+          (seppTotal - seppTaxDeferred)
         thisYearBridge.realizedGains = realizedGains
         thisYearBridge.withdrawalsByAccountId = {
+          ...seppWithdrawalsByAccountId,
           ...hsaWithdrawalsByAccountId,
           ...Object.fromEntries(unrestrictedIdx.map((index, position) => [(accounts[index] as BridgeAccount).id, allocation.grossByIndex[position] as number])),
         }
@@ -839,9 +944,11 @@ export function earliestViableRetirementAge(
   rothConversionAmountAt?: (age: number, grossTaxDeferredWithdrawal: number, realizedGains: number) => number,
   expenseAdjustmentAt?: (age: number) => { inflating: number; fixed: number },
   hsaWithdrawalCapAt?: (age: number) => ReadonlyMap<string, number>,
+  realizedGainsCapAt?: (age: number, grossTaxDeferredWithdrawal: number) => number | null,
+  irsLifeExpectancy: IrsLifeExpectancyTable | null = null,
 ): number | null {
   for (let retirementAge = currentAge; retirementAge <= planToAge; retirementAge++) {
-    const bridgeAccounts = toBridgeAccounts(accounts, balances, annualContributions, retirementAge)
+    const bridgeAccounts = toBridgeAccounts(accounts, balances, annualContributions, retirementAge, irsLifeExpectancy)
     const result = simulateBridge(
       bridgeAccounts,
       currentAge,
@@ -854,6 +961,7 @@ export function earliestViableRetirementAge(
       rothConversionAmountAt,
       expenseAdjustmentAt,
       hsaWithdrawalCapAt,
+      realizedGainsCapAt,
     )
     if (bridgeFinding(result, planToAge).level === "ok") return retirementAge
   }
@@ -967,11 +1075,14 @@ export function toBridgeAccounts(
   balances: ReadonlyMap<string, number>,
   annualContributions: ReadonlyMap<string, number>,
   retirementAge: number,
+  irsLifeExpectancy: IrsLifeExpectancyTable | null = null,
 ): BridgeAccount[] {
   return accounts.filter((account) => isPortfolioCategory(account.category)).flatMap((account) => {
     const balance = balances.get(account.id) ?? 0
     const returnMean = bridgeReturnMean(account)
     const withdrawalTaxRate = withdrawalTaxRateFor(account)
+    const sepp = seppScheduleFor(account, retirementAge, irsLifeExpectancy)
+    const accessAge = sepp != null ? sepp.endAge : effectiveAccessAge(account, retirementAge)
     // The account's own normal accessAge, not the effective one -- effectiveAccessAge is what
     // GRANTS the early access the penalty prices, so using its own output as the penalty's cutoff
     // would make the penalty apply to zero years (accessAge already reads null once the penalty
@@ -990,6 +1101,7 @@ export function toBridgeAccounts(
           name: `${account.name} (basis)`,
           balance: basisPortion,
           accessAge: null,
+          sepp: null,
           annualContribution: annualContributions.get(account.id) ?? 0,
           costBasis: null,
           contributionIncreaseRate: account.contributionIncreaseRate,
@@ -1015,7 +1127,8 @@ export function toBridgeAccounts(
           id: `${account.id}-growth`,
           name: `${account.name} (growth)`,
           balance: growthPortion,
-          accessAge: effectiveAccessAge(account, retirementAge),
+          accessAge,
+          sepp,
           annualContribution: 0,
           costBasis: null,
           contributionIncreaseRate: null,
@@ -1039,7 +1152,8 @@ export function toBridgeAccounts(
         id: account.id,
         name: account.name,
         balance,
-        accessAge: effectiveAccessAge(account, retirementAge),
+        accessAge,
+        sepp,
         annualContribution: annualContributions.get(account.id) ?? 0,
         costBasis: costBasisOf(account, balance),
         contributionIncreaseRate: account.contributionIncreaseRate,
