@@ -74,6 +74,21 @@ cd actual-tools
 ./actual build image
 ```
 
+### Running it from the Claude sandbox
+
+This repo includes a [Claude Code sandbox](https://github.com/tartale/claude-sandbox) that starts the
+app for you, with nothing to configure. You need Docker running and a Claude account. From a clone of
+this repo:
+
+```sh
+.claude/sandbox/run.sh
+```
+
+The first run may build the sandbox image, which takes a while. Once Claude has started, open
+**http://localhost:4277** for "detached" mode or **http://localhost:4276** for "linked" mode. Only
+your own computer can reach them. The app stops when you exit Claude; use
+`.claude/sandbox/start.sh` instead to keep it running in the background.
+
 Detailed documentation on the CLI tools, the Runway app, file formats, and
 development notes can be found in
 [docs/reference.md](docs/reference.md).
