@@ -1661,6 +1661,21 @@ function usdCompact(cents) {
   return `${sign}$${Math.round(abs)}`
 }
 
+// Function to pick which ages a chart's axis labels: both ends always, and round ones between, less
+// any so close to an end that the two labels would run together. Steps get wider with the span, so a
+// short one (a handful of years to an early depletion) still shows every year.
+function ageAxisTicks(minAge, maxAge) {
+  const span = maxAge - minAge
+  const step = span > 40 ? 10 : span > 12 ? 5 : 1
+  const closest = span * 0.035 // about 20 units of the charts' 640-wide drawing
+  const ticks = [minAge]
+  for (let age = Math.ceil(minAge / step) * step; age < maxAge; age += step) {
+    if (age - minAge > closest && maxAge - age > closest) ticks.push(age)
+  }
+  if (maxAge > minAge) ticks.push(maxAge)
+  return ticks
+}
+
 // Function to lay out gridline ticks at a clean (1/2/2.5/5 x 10^k) step -- from $0 up to the
 // smallest multiple of that step that clears `maxCents` -- so EVERY tick is a round number.
 // Dividing a rounded ceiling into N equal parts (the more obvious approach) doesn't guarantee
@@ -1783,15 +1798,7 @@ function renderBridgeChart(bridgeResults, currentAge, planToAge, ruleOf55Boosts 
     )
     .join("")
 
-  // 5-year steps read cleanly for the common decade-plus span; a short one (a handful of years to
-  // an early depletion) switches to 1s rather than showing one bare tick at either end.
-  const span = maxAge - minAge
-  const ageStep = span > 40 ? 10 : span > 12 ? 5 : 1
-  const ageTicks = []
-  for (let age = Math.ceil(minAge / ageStep) * ageStep; age <= maxAge; age += ageStep) ageTicks.push(age)
-  if (ageTicks[0] !== minAge) ageTicks.unshift(minAge)
-  if (ageTicks[ageTicks.length - 1] !== maxAge) ageTicks.push(maxAge)
-  const ageAxis = ageTicks
+  const ageAxis = ageAxisTicks(minAge, maxAge)
     .map((age) => `<text x="${scaleX(age).toFixed(1)}" y="${height - margin.bottom + 16}" class="bridge-axis-label" text-anchor="middle">${age}</text>`)
     .join("")
 
@@ -2670,13 +2677,7 @@ function renderMonteCarloChart(monteCarloResults, currentAge, monteCarloHistory 
     )
     .join("")
 
-  const span = maxAge - minAge
-  const ageStep = span > 40 ? 10 : span > 12 ? 5 : 1
-  const ageTicks = []
-  for (let age = Math.ceil(minAge / ageStep) * ageStep; age <= maxAge; age += ageStep) ageTicks.push(age)
-  if (ageTicks[0] !== minAge) ageTicks.unshift(minAge)
-  if (ageTicks[ageTicks.length - 1] !== maxAge) ageTicks.push(maxAge)
-  const ageAxis = ageTicks
+  const ageAxis = ageAxisTicks(minAge, maxAge)
     .map((age) => `<text x="${scaleX(age).toFixed(1)}" y="${height - margin.bottom + 16}" class="bridge-axis-label" text-anchor="middle">${age}</text>`)
     .join("")
 
@@ -2921,13 +2922,7 @@ function renderChartSkeleton(ariaLabel, currentAge, historyYears, planToAge, ret
   const maxAge = planToAge
   const scaleX = (age) => margin.left + (maxAge === minAge ? 0 : ((age - minAge) / (maxAge - minAge)) * plotWidth)
 
-  const span = maxAge - minAge
-  const ageStep = span > 40 ? 10 : span > 12 ? 5 : 1
-  const ageTicks = []
-  for (let age = Math.ceil(minAge / ageStep) * ageStep; age <= maxAge; age += ageStep) ageTicks.push(age)
-  if (ageTicks[0] !== minAge) ageTicks.unshift(minAge)
-  if (ageTicks[ageTicks.length - 1] !== maxAge) ageTicks.push(maxAge)
-  const ageAxis = ageTicks
+  const ageAxis = ageAxisTicks(minAge, maxAge)
     .map((age) => `<text x="${scaleX(age).toFixed(1)}" y="${height - margin.bottom + 16}" class="bridge-axis-label" text-anchor="middle">${age}</text>`)
     .join("")
 
