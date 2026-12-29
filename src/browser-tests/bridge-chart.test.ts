@@ -595,6 +595,48 @@ describe.skipIf(!browser)("Bridge table view in a browser", () => {
     expect(errors).toEqual([])
   }, 60000)
 
+  it("marks the withdrawal columns as totals, and each account's with its tax treatment", async () => {
+    const { page: ui, errors } = await openRetirementPage([65])
+    await ui.waitForSelector(".bridge-chart", { timeout: 20000 })
+    await ui.locator("#bridgeViewToggle").click()
+    await ui.waitForSelector(".bridge-table-el", { timeout: 20000 })
+    const headers = await ui.locator(".bridge-table-el thead .bt-head-lines").evaluateAll((lines) => lines.map((line) => [...line.children].map((child) => child.textContent)))
+    expect(headers).toEqual([
+      ["Tax-deferred", "total withdrawn"],
+      ["Non-taxable", "total withdrawn"],
+      ["Brokerage", "taxable"],
+      ["Fidelity 401k", "tax-deferred"],
+    ])
+
+    // The loading placeholder's header is the same height, so the rows don't move when data lands.
+    const headHeight = () => ui.locator(".bridge-table-el thead").evaluate((head) => head.getBoundingClientRect().height)
+    const loaded = await headHeight()
+    await ui.route("**/api/retirement/check", () => {})
+    await ui.reload()
+    await ui.waitForSelector(".bridge-table-el .skeleton-bar", { timeout: 20000 })
+    expect(await headHeight()).toBeCloseTo(loaded, 0)
+    expect(errors).toEqual([])
+  }, 60000)
+
+  it("Collapse all and Expand all reach the accounts and expense categories inside the cards", async () => {
+    const { page: ui, errors } = await openRetirementPage([65])
+    await ui.waitForSelector("[data-fold-group]", { state: "attached", timeout: 20000 })
+    const toggles = ui.locator("[data-fold-account], [data-fold-group], .card-fold-toggle")
+    const states = async () => [...new Set(await toggles.evaluateAll((all) => all.filter((toggle) => toggle.closest('[data-section="analysis"]') == null).map((toggle) => toggle.getAttribute("aria-expanded"))))]
+    expect(await ui.locator("[data-fold-account]").count()).toBe(2)
+
+    await ui.locator("#collapseAllBtn").click()
+    expect(await states()).toEqual(["false"])
+    // Remembered, like folding each one by hand.
+    await ui.reload()
+    await ui.waitForSelector("[data-fold-group]", { state: "attached", timeout: 20000 })
+    expect(await states()).toEqual(["false"])
+
+    await ui.locator("#expandAllBtn").click()
+    expect(await states()).toEqual(["true"])
+    expect(errors).toEqual([])
+  }, 60000)
+
   it("Export CSV downloads the table's own rows as plain, unmasked numbers", async () => {
     const { page: ui, errors } = await openRetirementPage([65])
     await ui.waitForSelector(".bridge-chart", { timeout: 20000 })
