@@ -389,6 +389,31 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
     }, 60000)
   })
 
+  it("the charts' age labels never overlap when the first age is right next to a round one", async () => {
+    const { page: ui, errors } = await openDetachedPage()
+    await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+    await ui.evaluate(() => {
+      const dashboard = { birthDate: `${new Date().getUTCFullYear() - 49}-01-01`, retirementAges: [60], planToAge: 101, fileModeAnnualExpense: 20000_00 }
+      localStorage.setItem("runway.detachedMode.draft.v1", JSON.stringify({ dashboard, accounts: [{ id: "a", name: "Brokerage", balance: 2_000_000_00, type: "brokerage" }] }))
+    })
+    await ui.reload()
+    await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
+    const charts = await ui.locator("#checkResult .bridge-chart").evaluateAll((els) =>
+      els.map((el) =>
+        [...el.querySelectorAll('.bridge-axis-label[text-anchor="middle"]')].map((label) => {
+          const { left, right } = label.getBoundingClientRect()
+          return { age: label.textContent, left, right }
+        }),
+      ),
+    )
+    expect(charts).toHaveLength(2)
+    for (const labels of charts) {
+      expect([labels[0]?.age, labels.at(-1)?.age]).toEqual(["49", "101"])
+      labels.slice(1).forEach((label, index) => expect(label.left).toBeGreaterThan((labels[index]?.right ?? 0) + 2))
+    }
+    expect(errors).toEqual([])
+  }, 60000)
+
   it("a cost basis can be entered for a taxable account only, says what it means, and survives a reload", async () => {
     const { page: ui, errors } = await openDetachedPage()
     await ui.waitForSelector("#checkResult .findings-group", { timeout: 20000 })
