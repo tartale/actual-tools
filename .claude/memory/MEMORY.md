@@ -13,4 +13,4 @@
 - [Fresh restart dev servers on landing](fresh-restart-dev-servers-on-landing.md) — after any merge to main, kill+restart both --dev servers rather than trusting a stop step silently worked
 - [Expense Projection Type](expense-projection-type.md) — Mean/Median/Hampel Filtered Median reintroduced 2026-09-22 as a real input this time, ported from Actual's own crossover-spreadsheet.ts; wired into both Actual-mode and file/detached-mode spend calculations
 - [Has external users](has-external-users.md) — someone besides the owner uses the app since 2026-12-28; flag backwards-incompatible changes (saved data, unprompted number changes, CLI/env/paths) before merging
-- [Yearly IRS figures update](yearly-irs-figures-update.md) — which IRS documents to read for each reference file; irs.gov is allowed through the sandbox firewall, aspe.hhs.gov is not
+- [Yearly IRS figures update](yearly-irs-figures-update.md) — which IRS documents to read for each reference file; irs.gov and aspe.hhs.gov are allowed through the sandbox firewall
