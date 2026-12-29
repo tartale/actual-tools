@@ -2128,6 +2128,7 @@ document.addEventListener("keydown", (e) => {
 function bridgeTableColumnDefs(results) {
   const accounts = new Map(results.flatMap((result) => result.accounts).map((account) => [account.id, account]))
   return [
+    { id: "expenses", label: "Expenses", kind: "expenses" },
     { id: "taxDeferred", label: "Tax-deferred", kind: "taxDeferred" },
     // Right next to Tax-deferred, not off with the summary/MAGI columns further down -- it's the
     // same kind of tax-deferred-account activity (issue #29's ACA subsidy floor), just a transfer
@@ -2136,7 +2137,6 @@ function bridgeTableColumnDefs(results) {
     { id: "nonTaxable", label: "Non-taxable", kind: "nonTaxable" },
     { id: "pctFPL", label: "%FPL", kind: "pctFPL" },
     { id: "magi", label: "MAGI", kind: "magi" },
-    { id: "expenses", label: "Expenses", kind: "expenses" },
     ...[...accounts.values()].map((account) => ({ id: `account:${account.id}`, label: account.name, kind: "account", account })),
   ]
 }
