@@ -2122,11 +2122,11 @@ document.addEventListener("keydown", (e) => {
 // Every column the Bridge table can show, beyond Age (always shown -- it's the row key, not a
 // toggleable column). "kind" drives both bridgeTableHeaderCell/bridgeTableDataCell below; the
 // "account" columns are one per this plan's own portfolio accounts, so the full list has to be
-// rebuilt from a real BridgeResult rather than living as a fixed constant. Built from usable[0]
-// (see renderBridgeTable) regardless of which scenario is currently selected -- every scenario
-// simulates the SAME portfolio, just at a different retirement age, so the account list itself
-// doesn't vary between them.
-function bridgeTableColumnDefs(result) {
+// rebuilt from real BridgeResults rather than living as a fixed constant. Built from every scenario,
+// whichever is selected, so the columns stay put between them: they simulate the same portfolio, but
+// one may reinvest required distributions into an account the others never need.
+function bridgeTableColumnDefs(results) {
+  const accounts = new Map(results.flatMap((result) => result.accounts).map((account) => [account.id, account]))
   return [
     { id: "taxDeferred", label: "Tax-deferred", kind: "taxDeferred" },
     // Right next to Tax-deferred, not off with the summary/MAGI columns further down -- it's the
@@ -2137,7 +2137,7 @@ function bridgeTableColumnDefs(result) {
     { id: "pctFPL", label: "%FPL", kind: "pctFPL" },
     { id: "magi", label: "MAGI", kind: "magi" },
     { id: "expenses", label: "Expenses", kind: "expenses" },
-    ...result.accounts.map((account) => ({ id: `account:${account.id}`, label: account.name, kind: "account", account })),
+    ...[...accounts.values()].map((account) => ({ id: `account:${account.id}`, label: account.name, kind: "account", account })),
   ]
 }
 
@@ -2201,7 +2201,7 @@ function bridgeTableHeaderCell(col) {
   if (col.kind === "rothConversion") {
     return `<th title="Money moved from a traditional account to a Roth one this year to keep MAGI at the ACA subsidy floor -- a transfer, not a withdrawal, so it doesn't fund any of that year's spending">${escapeHtml(col.label)}</th>`
   }
-  const title = col.kind === "taxDeferred" || col.kind === "nonTaxable" ? ` title="Gross (pre-tax) withdrawal -- can exceed Expenses once the account's own tax rate is backed out"` : ""
+  const title = col.kind === "taxDeferred" || col.kind === "nonTaxable" ? ` title="Gross (pre-tax) withdrawal -- can exceed Expenses once the account's own tax rate is backed out${col.kind === "taxDeferred" ? ", or when required minimum distributions are more than you need" : ""}"` : ""
   return `<th${title}>${escapeHtml(col.label)}</th>`
 }
 // Function to build one column's own <td> for a given row -- isPrivate only matters for the
@@ -2232,9 +2232,11 @@ function bridgeTableDataCell(col, point, isPrivate) {
       // available to spend, after tax) once the tax owed on withdrawing it is backed out. Spelled
       // out with this row's own real numbers, not just the column header's generic version,
       // since that's the more natural place to look once a specific figure looks surprising.
+      const required = col.kind === "taxDeferred" ? point.requiredDistributions : null
+      const requiredNote = required != null ? ` ${escapeHtml(moneyMaskText(usd(required), isPrivate))} of it is required minimum distributions, and what you don't need is reinvested.` : ""
       const title =
         point.projectedSpend != null
-          ? ` title="Gross (pre-tax) withdrawal -- this year's Expenses (what's actually available to spend, after tax): ${escapeHtml(moneyMaskText(usd(point.projectedSpend), isPrivate))}. The difference covers the tax owed on this withdrawal."`
+          ? ` title="Gross (pre-tax) withdrawal -- this year's Expenses (what's actually available to spend, after tax): ${escapeHtml(moneyMaskText(usd(point.projectedSpend), isPrivate))}. The difference covers the tax owed on this withdrawal.${requiredNote}"`
           : ""
       return `<td class="bt-num"${title}>${moneySpan(gross)}</td>`
     }
@@ -2330,7 +2332,7 @@ function renderBridgeTable(bridgeResults, currentAge, planToAge) {
   const renderAll = () => {
     const index = Math.min(selectedBridgeTableScenarioIndex, usable.length - 1)
     const result = usable[index]
-    const defs = bridgeTableColumnDefs(usable[0])
+    const defs = bridgeTableColumnDefs(usable)
     const { order, selected } = bridgeTableColumnState(defs)
     const allColumns = order.map((id) => defs.find((col) => col.id === id)).filter((col) => col != null)
     const visibleColumns = allColumns.filter((col) => selected.has(col.id))
@@ -2369,7 +2371,7 @@ function renderBridgeTable(bridgeResults, currentAge, planToAge) {
       return
     }
     if (e.target.matches(".bridge-table-column-row input")) {
-      const defs = bridgeTableColumnDefs(usable[0])
+      const defs = bridgeTableColumnDefs(usable)
       const { order, selected } = bridgeTableColumnState(defs)
       if (e.target.checked) selected.add(e.target.dataset.colId)
       else selected.delete(e.target.dataset.colId)
@@ -2390,7 +2392,7 @@ function renderBridgeTable(bridgeResults, currentAge, planToAge) {
       // picker's own current show/hide and reordering (unlike the rendered table itself): a CSV
       // is a data export, not a screenshot of the current view, so it should be complete every
       // time regardless of whatever subset happens to be on screen right now.
-      downloadBridgeTableCsv(result, rowsForScenario(result), bridgeTableColumnDefs(usable[0]))
+      downloadBridgeTableCsv(result, rowsForScenario(result), bridgeTableColumnDefs(usable))
     }
     if (e.target.closest(".bridge-table-columns-btn")) {
       bridgeTableColumnsPopoverOpen = !bridgeTableColumnsPopoverOpen
@@ -2423,7 +2425,7 @@ function renderBridgeTable(bridgeResults, currentAge, planToAge) {
     draggingColumnRow = null
     const list = wrap.querySelector(".bridge-table-columns-popover")
     const newOrder = [...list.querySelectorAll(".bridge-table-column-row")].map((r) => r.dataset.colId)
-    const defs = bridgeTableColumnDefs(usable[0])
+    const defs = bridgeTableColumnDefs(usable)
     const { selected } = bridgeTableColumnState(defs)
     saveBridgeTableColumnState(newOrder, selected)
     renderAll()

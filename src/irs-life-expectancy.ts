@@ -14,6 +14,8 @@ export interface IrsLifeExpectancyTable {
   // Index is age in whole years, 0 through the table's own terminal entry (120). See
   // lifeExpectancyFactor for how an age past the end of this array is handled.
   factorByAge: number[]
+  // Table III, for required minimum distributions -- see fire-rmd.ts.
+  uniformLifetime?: { source: string; firstAge: number; factors: number[] }
 }
 
 export const DEFAULT_IRS_LIFE_EXPECTANCY_PATH = "irs-life-expectancy.json"

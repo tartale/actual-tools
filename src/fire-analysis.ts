@@ -1,9 +1,11 @@
 import { seppAmount } from "./fire-sepp.ts"
+import { rmdScheduleFor } from "./fire-rmd.ts"
+import type { RmdSchedule } from "./fire-rmd.ts"
 import type { IrsLifeExpectancyTable } from "./irs-life-expectancy.ts"
 import { addMonthsToDate, formatUsd } from "./actual-helpers.ts"
 import { contributionsInYear, costBasisOf, isPortfolioCategory } from "./fire-accounts.ts"
 import type { ClassifiedAccount, TaxTreatment } from "./fire-accounts.ts"
-import { ALLOCATION_PRESET_RETURNS, EARLY_WITHDRAWAL_PENALTY_RATE, effectiveAccessAge, withdrawalTaxRateFor } from "./fire-dashboard.ts"
+import { ALLOCATION_PRESET_RETURNS, EARLY_WITHDRAWAL_PENALTY_RATE, WITHDRAWAL_TAX_RATES, effectiveAccessAge, withdrawalTaxRateFor } from "./fire-dashboard.ts"
 import type { RetirementIncomeStream } from "./fire-dashboard.ts"
 import type { MonteCarloSummary } from "./fire-monte-carlo.ts"
 import { estimateMagi } from "./federal-tax-brackets.ts"
@@ -166,6 +168,8 @@ export interface BridgeAccount {
   withdrawalOrder: number | null
   // Null unless this account pays out under a 72(t) election -- see seppScheduleFor.
   sepp: SeppSchedule | null
+  // Null unless this account has to make required minimum distributions -- see rmdScheduleFor.
+  rmd: RmdSchedule | null
   // Whether this account's own ClassifiedAccount.taxTreatment is "tax-deferred" -- set by
   // toBridgeAccounts. simulateBridge itself has no notion of WHY this matters (fire-generate.ts's
   // %FPL ceiling is the one caller that does -- see allocateWithdrawal's own taxDeferredCap
@@ -495,6 +499,9 @@ export interface BridgeYear {
   // Undefined under the same conditions as grossTaxDeferredWithdrawal, plus whenever no conversion
   // was needed or possible that year (the common case).
   rothConversionAmount?: number
+  // How much of grossTaxDeferredWithdrawal was required minimum distributions. Undefined in a year
+  // without any.
+  requiredDistributions?: number
   // Every account's own balance at this point, keyed by BridgeAccount.id -- set alongside
   // accessibleBalance/lockedBalance at both the accumulation and withdrawal-phase push sites (the
   // same `balances` array simulateBridge already tracks, just also exposed per-account instead of
@@ -553,13 +560,53 @@ export function projectAccountBalance(accounts: readonly BridgeAccount[], curren
   }, 0)
 }
 
+// Function to pick where distributions that aren't needed get reinvested: the taxable account with the
+// highest expected return, as the likeliest to be the brokerage one.
+function reinvestmentIndex(accounts: readonly BridgeAccount[]): number | null {
+  let best: number | null = null
+  accounts.forEach((account, index) => {
+    if (account.taxTreatment === "taxable" && (best == null || account.returnMean > (accounts[best] as BridgeAccount).returnMean)) best = index
+  })
+  return best
+}
+
+// Function to make a taxable account for them when the plan has none. It grows as the accounts they
+// come from do, since moving the money doesn't change how it's invested.
+function reinvestmentPotFor(accounts: readonly BridgeAccount[], planToAge: number): BridgeAccount | null {
+  const sources = accounts.filter((account) => account.rmd != null && account.rmd.startAge < planToAge)
+  if (sources.length === 0 || reinvestmentIndex(accounts) != null) return null
+  const total = sources.reduce((sum, account) => sum + account.balance, 0)
+  return {
+    id: "reinvested-distributions",
+    name: "Reinvested distributions",
+    balance: 0,
+    accessAge: null,
+    annualContribution: 0,
+    costBasis: 0,
+    contributionIncreaseRate: null,
+    contributionIncreaseAmount: null,
+    annualSalary: null,
+    employerMatchRate: null,
+    employerMatchCapRate: null,
+    salaryColaRate: 0,
+    returnMean: sources.reduce((sum, account) => sum + account.returnMean * (total > 0 ? account.balance / total : 1 / sources.length), 0),
+    withdrawalTaxRate: WITHDRAWAL_TAX_RATES.taxable,
+    earlyWithdrawalPenaltyUntilAge: null,
+    withdrawalOrder: null,
+    sepp: null,
+    rmd: null,
+    isTaxDeferred: false,
+    taxTreatment: "taxable",
+  }
+}
+
 // Function to project a single retirement-age scenario forward at mean returns with no
 // volatility, tracking only whether the *accessible* pool can fund each year -- the same
 // accessible-only funding rule Actual's own Monte Carlo engine applies, minus the randomness.
 // That makes this a best case: a scenario that depletes here depletes in essentially every
 // simulated run, which is what makes it worth reporting without re-implementing the simulation.
 export function simulateBridge(
-  accounts: readonly BridgeAccount[],
+  planAccounts: readonly BridgeAccount[],
   currentAge: number,
   retirementAge: number,
   planToAge: number,
@@ -613,6 +660,10 @@ export function simulateBridge(
   // for, given the tax-deferred money it has to take regardless (72(t) payments).
   realizedGainsCapAt?: (age: number, grossTaxDeferredWithdrawal: number) => number | null,
 ): BridgeResult {
+  const reinvestmentPot = reinvestmentPotFor(planAccounts, planToAge)
+  const accounts = reinvestmentPot != null ? [...planAccounts, reinvestmentPot] : planAccounts
+  const reinvestIndex = reinvestmentIndex(accounts)
+  let reinvested = false
   const balances = accounts.map((account) => account.balance)
   const costBases = accounts.map((account) => account.costBasis)
   const seppPayments: (number | null)[] = accounts.map(() => null)
@@ -733,8 +784,29 @@ export function simulateBridge(
         if (account.isTaxDeferred) seppTaxDeferred += paid
         cash += paid * (1 - withdrawalTaxRateAt(account, age))
       })
+      // Required minimum distributions are the same, but what isn't needed goes back into a taxable
+      // account rather than waiting as cash: unlike a 72(t) schedule, they never stop.
+      const rmdByIndex: number[] = accounts.map(() => 0)
+      let rmdNet = 0
+      accounts.forEach((account, index) => {
+        if (account.rmd == null || age < account.rmd.startAge || seppWithdrawalsByAccountId[account.id] != null) return
+        const paid = Math.min(balances[index] as number, account.rmd.amount(balances[index] as number, age))
+        balances[index] = (balances[index] as number) - paid
+        rmdByIndex[index] = paid
+        rmdNet += paid * (1 - withdrawalTaxRateAt(account, age))
+      })
+      const rmdTotal = rmdByIndex.reduce((sum, paid) => sum + paid, 0)
+      const forcedTaxDeferred = seppTaxDeferred + rmdTotal
+      cash += rmdNet
       const cashUsed = Math.min(cash, spend)
-      carriedCash = cash - cashUsed
+      const toReinvest = Math.min(cash - cashUsed, rmdNet)
+      if (toReinvest > 0 && reinvestIndex != null) {
+        balances[reinvestIndex] = (balances[reinvestIndex] as number) + toReinvest
+        const costBasis = costBases[reinvestIndex]
+        if (costBasis != null) costBases[reinvestIndex] = costBasis + toReinvest
+        reinvested = true
+      }
+      carriedCash = cash - cashUsed - toReinvest
       if (reachableTotal <= FUNDING_TOLERANCE_CENTS && (cash === 0 || spend - cashUsed > FUNDING_TOLERANCE_CENTS)) {
         recordDepletion(age)
         break
@@ -767,10 +839,10 @@ export function simulateBridge(
         const account = accounts[index] as BridgeAccount
         return { balance: balances[index] as number, withdrawalTaxRate: withdrawalTaxRateAt(account, age, gainShares[position]), withdrawalOrder: account.withdrawalOrder, isTaxDeferred: account.isTaxDeferred, realizedGainShare: costBases[index] != null ? (gainShares[position] as number) : 0 }
       })
-      const gainsCap = realizedGainsCapAt != null ? realizedGainsCapAt(age, seppTaxDeferred) : null
+      const gainsCap = realizedGainsCapAt != null ? realizedGainsCapAt(age, forcedTaxDeferred) : null
       const allocateGiven = (gains: number) => {
         const cap = taxDeferredWithdrawalCapAt != null ? taxDeferredWithdrawalCapAt(age, gains) : null
-        return allocateWithdrawal(withdrawable, remainingSpend, cap != null ? Math.max(0, cap - seppTaxDeferred) : null, gainsCap)
+        return allocateWithdrawal(withdrawable, remainingSpend, cap != null ? Math.max(0, cap - forcedTaxDeferred) : null, gainsCap)
       }
       // Only an account with a cost basis says how much of a withdrawal is gain.
       const gainsFrom = ({ grossByIndex }: WithdrawalAllocation) =>
@@ -796,7 +868,7 @@ export function simulateBridge(
       if (thisYearBridge != null) {
         thisYearBridge.grossTaxDeferredWithdrawal = unrestrictedIdx.reduce(
           (sum, index, position) => sum + ((accounts[index] as BridgeAccount).isTaxDeferred ? (allocation.grossByIndex[position] as number) : 0),
-          seppTaxDeferred,
+          forcedTaxDeferred,
         )
         // HSA's own capped draw folds in here too (isTaxDeferred is always false for it, same as
         // if it had gone through the normal allocation above), so this plus
@@ -805,11 +877,12 @@ export function simulateBridge(
           unrestrictedIdx.reduce((sum, index, position) => sum + ((accounts[index] as BridgeAccount).isTaxDeferred ? 0 : (allocation.grossByIndex[position] as number)), 0) +
           Object.values(hsaWithdrawalsByAccountId).reduce((sum, draw) => sum + draw, 0) +
           (seppTotal - seppTaxDeferred)
+        if (rmdTotal > 0) thisYearBridge.requiredDistributions = rmdTotal
         thisYearBridge.realizedGains = realizedGains
         thisYearBridge.withdrawalsByAccountId = {
           ...seppWithdrawalsByAccountId,
           ...hsaWithdrawalsByAccountId,
-          ...Object.fromEntries(unrestrictedIdx.map((index, position) => [(accounts[index] as BridgeAccount).id, allocation.grossByIndex[position] as number])),
+          ...Object.fromEntries(unrestrictedIdx.map((index, position) => [(accounts[index] as BridgeAccount).id, (allocation.grossByIndex[position] as number) + (rmdByIndex[index] as number)])),
         }
       }
       unrestrictedIdx.forEach((index, position) => {
@@ -884,7 +957,7 @@ export function simulateBridge(
     // snapshot balance per account) -- the caller (checkDashboard) fills this in itself, the same
     // way it already attaches retirementAge-independent data like ruleOf55Boosts.
     history: [],
-    accounts: accounts.map((account) => ({ id: account.id, name: account.name, isTaxDeferred: account.isTaxDeferred, taxTreatment: account.taxTreatment, accessAge: account.accessAge })),
+    accounts: (reinvested ? accounts : planAccounts).map((account) => ({ id: account.id, name: account.name, isTaxDeferred: account.isTaxDeferred, taxTreatment: account.taxTreatment, accessAge: account.accessAge })),
   }
 }
 
@@ -946,9 +1019,10 @@ export function earliestViableRetirementAge(
   hsaWithdrawalCapAt?: (age: number) => ReadonlyMap<string, number>,
   realizedGainsCapAt?: (age: number, grossTaxDeferredWithdrawal: number) => number | null,
   irsLifeExpectancy: IrsLifeExpectancyTable | null = null,
+  birthYear: number | null = null,
 ): number | null {
   for (let retirementAge = currentAge; retirementAge <= planToAge; retirementAge++) {
-    const bridgeAccounts = toBridgeAccounts(accounts, balances, annualContributions, retirementAge, irsLifeExpectancy)
+    const bridgeAccounts = toBridgeAccounts(accounts, balances, annualContributions, retirementAge, irsLifeExpectancy, birthYear)
     const result = simulateBridge(
       bridgeAccounts,
       currentAge,
@@ -1077,7 +1151,9 @@ export function toBridgeAccounts(
   annualContributions: ReadonlyMap<string, number>,
   retirementAge: number,
   irsLifeExpectancy: IrsLifeExpectancyTable | null = null,
+  birthYear: number | null = null,
 ): BridgeAccount[] {
+  const rmd = rmdScheduleFor(birthYear, irsLifeExpectancy)
   return accounts.filter((account) => isPortfolioCategory(account.category)).flatMap((account) => {
     const balance = balances.get(account.id) ?? 0
     const returnMean = bridgeReturnMean(account)
@@ -1103,6 +1179,7 @@ export function toBridgeAccounts(
           balance: basisPortion,
           accessAge: null,
           sepp: null,
+          rmd: null,
           annualContribution: annualContributions.get(account.id) ?? 0,
           costBasis: null,
           contributionIncreaseRate: account.contributionIncreaseRate,
@@ -1130,6 +1207,7 @@ export function toBridgeAccounts(
           balance: growthPortion,
           accessAge,
           sepp,
+          rmd: null,
           annualContribution: 0,
           costBasis: null,
           contributionIncreaseRate: null,
@@ -1155,6 +1233,7 @@ export function toBridgeAccounts(
         balance,
         accessAge,
         sepp,
+        rmd: account.type === "traditional-401k" || account.type === "traditional-ira" ? rmd : null,
         annualContribution: annualContributions.get(account.id) ?? 0,
         costBasis: costBasisOf(account, balance),
         contributionIncreaseRate: account.contributionIncreaseRate,
