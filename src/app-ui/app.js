@@ -1827,6 +1827,18 @@ function renderBridgeChart(bridgeResults, currentAge, planToAge, ruleOf55Boosts 
   const debtPayoffAges = [...new Set(debtPayoffs.map((d) => d.payoffAge))].filter((age) => age >= minAge && age <= maxAge)
   const incomeAges = [...new Set(incomeStreams.map((s) => s.startAge))].filter((age) => age >= minAge && age <= maxAge)
   const acaCliffAges = [...new Set(acaCliffCrossings.map((c) => c.crossesAtAge))].filter((age) => age >= minAge && age <= maxAge)
+  // The stretches where any scenario is over the cliff, each merged into one band so scenarios that
+  // overlap don't shade it darker. A year's band runs to the start of the next age.
+  const acaOverAges = new Set(acaCliffCrossings.flatMap((c) => Array.from({ length: c.lastAgeOver - c.crossesAtAge + 1 }, (_, i) => c.crossesAtAge + i)))
+  const acaOverBands = [...acaOverAges]
+    .filter((age) => !acaOverAges.has(age - 1))
+    .map((from) => {
+      let to = from + 1
+      while (acaOverAges.has(to)) to++
+      const x = scaleX(from)
+      return `<rect x="${x.toFixed(1)}" y="${margin.top}" width="${(scaleX(Math.min(to, maxAge)) - x).toFixed(1)}" height="${plotHeight}" class="bridge-aca-over" />`
+    })
+    .join("")
   // Each adjustment contributes up to two dated events -- the start (its own signed amount) and,
   // only when it has an end age, the reversal one year later (endAge is the LAST year it applies,
   // so the reversal lands at endAge + 1, matching how startAge itself is the first year it applies).
@@ -2060,11 +2072,15 @@ function renderBridgeChart(bridgeResults, currentAge, planToAge, ruleOf55Boosts 
     .join("")
 
   const showsLocked = scenarios.some((s) => s.full.some((point) => point.lockedBalance > 0))
+  const styleKeyItems =
+    (showsLocked ? `<span class="bridge-style-key-item"><span class="bridge-key-line bridge-key-solid"></span>Accessible</span><span class="bridge-style-key-item"><span class="bridge-key-line bridge-key-dashed"></span>Locked</span>` : "") +
+    (acaOverBands ? `<span class="bridge-style-key-item"><span class="bridge-key-aca-over"></span>Over ACA limit</span>` : "")
 
   const wrap = document.createElement("div")
   wrap.className = "bridge-chart"
   wrap.innerHTML = `
     <svg viewBox="0 0 ${width} ${height}" class="bridge-chart-svg" role="img" aria-label="Bridge burndown: accessible balance by age for each selected retirement age">
+      ${acaOverBands}
       ${gridlines}
       ${ageAxis}
       ${seriesSvg}
@@ -2082,7 +2098,7 @@ function renderBridgeChart(bridgeResults, currentAge, planToAge, ruleOf55Boosts 
             `<span class="bridge-legend-item"><span class="bridge-legend-swatch" style="background:${BRIDGE_SERIES_COLORS[index % BRIDGE_SERIES_COLORS.length]}"></span>Retire at ${result.retirementAge}</span>`,
         )
         .join("")}</div>
-      ${showsLocked ? `<div class="bridge-style-key"><span class="bridge-style-key-item"><span class="bridge-key-line bridge-key-solid"></span>Accessible</span><span class="bridge-style-key-item"><span class="bridge-key-line bridge-key-dashed"></span>Locked</span></div>` : ""}
+      ${styleKeyItems ? `<div class="bridge-style-key">${styleKeyItems}</div>` : ""}
     </div>
   `
 
@@ -2223,14 +2239,18 @@ function bridgeTableHeaderLines(label, chip, chipClass) {
 // account column's own title-attribute withdrawal tooltip (see its own doc comment on why that
 // one can't just rely on the usual .money CSS-blur convention every dollar cell here otherwise
 // uses).
-function bridgeTableDataCell(col, point, isPrivate) {
+function bridgeTableDataCell(col, point, accounts, isPrivate) {
   switch (col.kind) {
     case "expenses":
       return `<td class="bt-num">${point.projectedSpend != null ? moneySpan(point.projectedSpend) : "—"}</td>`
     case "account": {
       const balance = point.balancesByAccountId?.[col.account.id]
       if (balance == null) return `<td class="bt-num">—</td>`
-      const locked = col.account.accessAge != null && point.age < col.account.accessAge
+      // From this scenario's own accounts, not the column's: when an account opens can depend on the
+      // retirement age. 72(t) payments open it early, though only for the scheduled amount.
+      const account = accounts.find((account) => account.id === col.account.id)
+      const opensAt = account?.seppStartAge ?? account?.accessAge
+      const locked = opensAt != null && point.age < opensAt
       const withdrawn = point.withdrawalsByAccountId?.[col.account.id]
       // Native title attribute -- the lightest existing per-cell tooltip mechanism (matches the
       // budget table's own bt-flagged convention), showing what came out of THIS account during
@@ -2325,7 +2345,7 @@ function renderBridgeTable(bridgeResults, currentAge, planToAge) {
   const renderScenarioTable = (result, rows, columns) => {
     const headHtml = columns.map(bridgeTableHeaderCell).join("")
     const rowsHtml = rows
-      .map((point) => `<tr><td class="bt-age">${point.age}</td>${columns.map((col) => bridgeTableDataCell(col, point, isPrivate)).join("")}</tr>`)
+      .map((point) => `<tr><td class="bt-age">${point.age}</td>${columns.map((col) => bridgeTableDataCell(col, point, result.accounts, isPrivate)).join("")}</tr>`)
       .join("")
 
     return `<div class="bridge-table-wrap">
