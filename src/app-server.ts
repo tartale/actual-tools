@@ -525,6 +525,7 @@ function parseDryRun(value: unknown): boolean {
 // messages the old CLI's usage() calls gave for a missing birth date/retirement age/planToAge.
 function requirePlan(fireConfig: FireConfig): {
   currentAge: number
+  birthYear: number
   retirementAges: number[]
   planToAge: number
   incomeStreams: ReturnType<typeof retirementIncomeStreams>
@@ -553,6 +554,7 @@ function requirePlan(fireConfig: FireConfig): {
   }
   return {
     currentAge,
+    birthYear: Number(fireConfig.dashboard.birthDate.slice(0, 4)),
     retirementAges: fireConfig.dashboard.retirementAges,
     planToAge: fireConfig.dashboard.planToAge,
     incomeStreams: retirementIncomeStreams(fireConfig.dashboard),

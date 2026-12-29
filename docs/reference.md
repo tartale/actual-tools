@@ -269,9 +269,9 @@ was.
 - `-b`, `--tax-brackets PATH` — path to the federal tax bracket reference
   file (default: `federal-tax-brackets.json`). Missing is fine, just skips
   the MAGI/effective-rate estimate.
-- `-l`, `--life-expectancy PATH` — path to the IRS Single Life Expectancy
-  reference file (default: `irs-life-expectancy.json`). Missing is fine,
-  just skips the 72(t) SEPP amount calculators.
+- `-l`, `--life-expectancy PATH` — path to the IRS life expectancy tables
+  (default: `irs-life-expectancy.json`). Missing is fine, just skips the
+  72(t) SEPP amount calculators and required minimum distributions.
 - `-g`, `--poverty-guidelines PATH` — path to the federal poverty
   guidelines reference file (default: `federal-poverty-guidelines.json`).
   Missing is fine, just skips the MAGI finding's %FPL/ACA-subsidy context.
@@ -788,6 +788,18 @@ will add up to opens at the start, and the rest opens when they end. A run
 can spend that first part faster than the schedule would pay it, but never
 more in total.
 
+**Required minimum distributions** come out of every traditional 401(k) and
+IRA from age 75 (73 if born 1951–1959, 72 before that): the year's opening
+balance divided by the IRS's Uniform Lifetime factor. In Bridge they pay for
+the year before anything else does, and count toward MAGI. What isn't needed
+is reinvested, after tax, in the taxable account with the highest expected
+return, or in a "Reinvested distributions" account if the plan has none.
+They're taxed at the account's own withdrawal tax rate, which may be low for
+a large one. All accounts are assumed to be yours, so a spouse's follow your
+age. Two things aren't modeled: an inherited IRA's own rules, and
+distributions in Monte Carlo, whose engine can't force a withdrawal — so the
+success rate doesn't include the extra tax they bring.
+
 **Migrating an older `config.json`**: an account with no type yet (from
 before this existed) gets one guessed from its old category and real name
 — reviewable, not authoritative. The two cases most likely worth a second
@@ -982,7 +994,8 @@ src/                     TypeScript sources and their tests
   fire-monte-carlo.ts    adapts this app's own account data into the vendored Monte Carlo engine's input shape
   vendor/monte-carlo/    vendored actualbudget/actual Monte Carlo engine (MIT) -- see "Vendored third-party code" above
   irs-limits.ts          loads irs-limits.json, the IRS contribution limits reference file
-  irs-life-expectancy.ts loads irs-life-expectancy.json, the IRS Single Life Expectancy reference file (72(t) SEPP)
+  irs-life-expectancy.ts loads irs-life-expectancy.json, the IRS life expectancy tables (72(t) SEPP, required distributions)
+  fire-rmd.ts            required minimum distributions: start age and yearly amount
   federal-tax-brackets.ts    loads federal-tax-brackets.json; estimates MAGI/marginal/effective rate
   federal-poverty-guidelines.ts loads federal-poverty-guidelines.json, for the MAGI finding's %FPL/ACA-subsidy-cliff context
   app-server.ts          the companion app's node:http server, routes namespaced under /api/retirement/ (and /api/session)

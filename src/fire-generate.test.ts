@@ -22,6 +22,7 @@ const realFetch = globalThis.fetch
 
 const baseOptions: CheckOptions = {
   currentAge: 55,
+  birthYear: null,
   retirementAges: [55],
   planToAge: 85,
   incomeStreams: [],
