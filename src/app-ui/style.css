@@ -127,7 +127,7 @@ body.privacy #ageDerived { filter: blur(6px); }
 /* Simulation settings, and Expense Adjustment/Spend history, are generic modeling assumptions, not
    personal financial data -- exempt from the .input-affix input blur rule above (id selectors win
    regardless of source order). */
-body.privacy #mcInflationMean, body.privacy #mcInflationStdDev, body.privacy #mcMinimumWithdrawal, body.privacy #crossoverExpenseAdjustment, body.privacy #crossoverSpendHistoryMonths {
+body.privacy #mcInflationMean, body.privacy #mcInflationStdDev, body.privacy #mcMinimumWithdrawal, body.privacy #crossoverExpenseAdjustment, body.privacy #crossoverSpendHistoryMonths, body.privacy #chartHistoryYears {
   filter: none;
 }
 /* The mortgage balance's "as of" date isn't wrapped in input-affix (it's a plain date input, not
@@ -544,6 +544,8 @@ main:has(#page-retirement.active) { max-width: none; }
 .input-affix.suffix-percent input { padding-right: 22px; }
 .input-affix.suffix-months::after { content: "mo"; right: 9px; }
 .input-affix.suffix-months input { padding-right: 26px; }
+.input-affix.suffix-years::after { content: "yr"; right: 9px; }
+.input-affix.suffix-years input { padding-right: 26px; }
 .input-affix:has(input:disabled)::before, .input-affix:has(input:disabled)::after { opacity: 0.5; }
 .field input:focus, select:focus, .toggle:focus-visible, .btn:focus-visible {
   outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent);

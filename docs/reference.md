@@ -598,7 +598,7 @@ sharing a screen; it's a per-browser display preference, not saved to
 
 **Simulation Settings** (optional): withdrawal strategy, minimum
 withdrawal, withdrawal rule, return model, tax model, tax bands, inflation
-(mean/std dev), and simulation count — grouped into **Withdrawal**,
+(mean/std dev), simulation count, and chart history — grouped into **Withdrawal**,
 **Returns & taxes**, **Tax bands**, and **Inflation & simulation**
 sub-sections. Every field here is set once and applies to every
 retirement-age comparison being simulated, rather than needing to be
@@ -609,7 +609,9 @@ field set here overrides that default for every scenario's simulation.
 Withdrawal rule picks a type (guardrails, ratcheting, floor &
 ceiling, boundaries) and reveals that type's own parameters — switching
 types keeps each type's values around, so flipping back doesn't lose what
-you entered. Tax bands is an addable/removable list of threshold/rate
+you entered. Chart history is how many years
+of real account balances the charts show before today (5 by default, 0 for
+none, only with a live Actual connection); it never affects results. Tax bands is an addable/removable list of threshold/rate
 rows, set as one whole list rather than field-by-field, same as
 withdrawal rule.
 

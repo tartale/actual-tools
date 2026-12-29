@@ -40,7 +40,7 @@ async function readJson<T>(res: Response): Promise<T> {
 interface FetchFixture {
   accounts?: { id: string; name: string; offbudget: boolean; closed: boolean }[]
   categoryGroups?: unknown[]
-  transactionsByAccount?: Record<string, { amount: number; transfer_id: string | null }[]>
+  transactionsByAccount?: Record<string, { amount: number; transfer_id: string | null; date?: string }[]>
   monthCategories?: unknown[]
 }
 
@@ -459,6 +459,31 @@ describe("PATCH /api/retirement/accounts/:id", () => {
     expect(await patch({ type: "debt" })).toBe(true)
     expect(await patch({ mortgagePaymentInExpenses: false })).toBe(false)
     expect(await patch({ mortgagePaymentInExpenses: "no" })).toBe(400)
+  })
+
+  it("shows as many years of history as asked for, never more than the accounts have, and none at 0", async () => {
+    const yearsAgo = (years: number) => `${new Date().getUTCFullYear() - years}-01-01`
+    const url = await boot({
+      accounts: [{ id: "hist", name: "Brokerage", offbudget: true, closed: false }],
+      transactionsByAccount: { hist: [{ amount: 1000_00, transfer_id: null, date: yearsAgo(8) }, { amount: 500_00, transfer_id: null, date: yearsAgo(1) }] },
+    })
+    const patch = (body: object) => fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify(body) })
+    await patch({ birthDate: yearsAgo(50), retirementAges: [55], planToAge: 90 })
+    await fetch(`${url}api/retirement/accounts/hist`, { method: "PATCH", body: JSON.stringify({ type: "brokerage" }) })
+    const historyAges = async (chartHistoryYears: number | null) => {
+      expect((await patch({ chartHistoryYears })).status).toBe(200)
+      const check = await readJson<CheckResult>(await fetch(`${url}api/retirement/check`))
+      expect(check.bridgeResults[0]?.accumulation[0]).toMatchObject({ age: 50, accessibleBalance: 1500_00 })
+      expect(check.bridgeResults[0]?.history.map((point) => point.age).slice(0, -1)).toEqual(check.monteCarloHistory.map((point) => point.age))
+      return check.monteCarloHistory.map((point) => point.age)
+    }
+    expect(await historyAges(null)).toEqual([45, 46, 47, 48, 49])
+    expect(await historyAges(2)).toEqual([48, 49])
+    expect((await historyAges(30))[0]).toBe(42)
+    expect(await historyAges(0)).toEqual([])
+    for (const bad of [-1, 2.5, 51, "5"]) {
+      expect((await patch({ chartHistoryYears: bad })).status).toBe(400)
+    }
   })
 
   it("starts each Social Security stream by its own person's age, and rejects a bad birth date", async () => {

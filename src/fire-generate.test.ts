@@ -26,6 +26,7 @@ const baseOptions: CheckOptions = {
   planToAge: 85,
   incomeStreams: [],
   monteCarloAssumptions: DEFAULT_MONTE_CARLO_ASSUMPTIONS,
+  chartHistoryYears: 5,
   crossoverExpenseCategoryIds: null,
   expenseAdjustmentFactor: 1,
   spendHistoryMonths: 12,

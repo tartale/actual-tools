@@ -28,7 +28,8 @@ export interface AccountBalanceHistory {
 export interface AccountDataSource {
   fetchAccounts(): Promise<Account[]>
   fetchAccountBalance(accountId: string): Promise<number>
-  fetchAccountHistory(accountIds: readonly string[], currentAge: number): Promise<AccountBalanceHistory>
+  // maxYears is how far back to go at most; accounts with less history than that go back less far.
+  fetchAccountHistory(accountIds: readonly string[], currentAge: number, maxYears: number): Promise<AccountBalanceHistory>
 }
 
 // The current (and, before this abstraction existed, the ONLY) implementation -- every method
@@ -48,12 +49,13 @@ export function actualAccountDataSource(config: ActualConfig): AccountDataSource
     // Moved verbatim from fire-generate.ts's own checkDashboard (see that function's git history
     // for the original doc comments this reproduces): fetches every account's full transaction
     // history once, then derives both "how far back is there real history to show" (bounded by
-    // the earliest transaction across ALL given accounts, capped at HISTORY_LOOKBACK_YEARS_MAX so
-    // a decades-old account doesn't turn the chart into a full net-worth history) and each
+    // the earliest transaction across ALL given accounts, capped at maxYears) and each
     // account's own balance at each of those past ages (summing transactions up to that age's
     // cutoff date -- the same accounting identity fetchAccountBalance above uses, just filtered).
-    async fetchAccountHistory(accountIds, currentAge) {
-      const HISTORY_LOOKBACK_YEARS_MAX = 5
+    async fetchAccountHistory(accountIds, currentAge, maxYears) {
+      if (maxYears === 0) {
+        return { historicalAges: [], balancesByAgeAndAccount: new Map() }
+      }
       const transactionEntries = await Promise.all(
         accountIds.map(async (accountId): Promise<[string, Transaction[]]> => [accountId, await fetchAccountTransactions(config, accountId, BALANCE_SINCE_DATE)]),
       )
@@ -61,7 +63,7 @@ export function actualAccountDataSource(config: ActualConfig): AccountDataSource
       const today = new Date().toISOString().slice(0, 10)
       const allTransactionDates = [...transactionsByAccount.values()].flat().map((transaction) => transaction.date).filter((date) => date <= today)
       const earliestTransactionDate = allTransactionDates.length > 0 ? allTransactionDates.reduce((min, date) => (date < min ? date : min)) : today
-      const historyYearsBack = Math.min(HISTORY_LOOKBACK_YEARS_MAX, ageFromBirthDate(earliestTransactionDate))
+      const historyYearsBack = Math.min(maxYears, ageFromBirthDate(earliestTransactionDate))
       const historicalAges = Array.from({ length: historyYearsBack }, (_, index) => currentAge - historyYearsBack + index)
       const balancesByAgeAndAccount = new Map(
         historicalAges.map((age) => {

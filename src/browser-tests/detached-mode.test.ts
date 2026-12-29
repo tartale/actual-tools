@@ -530,6 +530,8 @@ describe.skipIf(!browser)("Detached mode in a browser", () => {
       mcSimulationCount: "5000",
     })
     expect(Object.values(await values())).not.toContain("")
+    // Nothing to show history from without a live Actual connection.
+    expect(await ui.locator("#chartHistoryYearsField").isHidden()).toBe(true)
     expect(await ui.locator('[data-section="simulation-settings"]').innerHTML()).not.toContain("not entered")
 
     await ui.locator('[data-section="simulation-settings"] .card-fold-toggle').click()

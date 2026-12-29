@@ -650,6 +650,9 @@ export interface DashboardConfig {
   // Cents/yr.
   monteCarloMinimumWithdrawal: number | null
   monteCarloSimulationCount: number | null
+  // How many years of real balance history the charts show before today, at most. 0 shows none.
+  // Null keeps DEFAULT_CHART_HISTORY_YEARS.
+  chartHistoryYears: number | null
   // The expense categories Generate/Check use for annual spend (and, for Generate, seed onto the
   // crossover widget) instead of Actual's own crossover-card checklist -- set once here and every
   // simulation (Bridge, Monte Carlo, the Current numbers box) uses it without anyone opening
@@ -714,6 +717,14 @@ export interface FireConfig {
 // asking the user to estimate their own lifespan.
 export const DEFAULT_PLAN_TO_AGE = 100
 export const DEFAULT_INFLATION_MEAN = 0.03
+// Enough to show where the plan is coming from without a decades-old account turning a retirement
+// chart into a net-worth history.
+export const DEFAULT_CHART_HISTORY_YEARS = 5
+export const MAX_CHART_HISTORY_YEARS = 50
+
+export function isChartHistoryYears(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= MAX_CHART_HISTORY_YEARS
+}
 
 export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
   birthDate: null,
@@ -734,6 +745,7 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
   monteCarloInflationStdDev: null,
   monteCarloMinimumWithdrawal: null,
   monteCarloSimulationCount: null,
+  chartHistoryYears: null,
   crossoverExpenseCategoryIds: null,
   crossoverExpenseAdjustmentFactor: null,
   crossoverSpendHistoryMonths: null,
@@ -1531,6 +1543,9 @@ export function parseFireConfig(parsed: unknown, path: string): FireConfig {
   if (dashboardSource.monteCarloSimulationCount != null && (typeof dashboardSource.monteCarloSimulationCount !== "number" || dashboardSource.monteCarloSimulationCount <= 0)) {
     throw new Error(`Invalid config in ${path}: dashboard.monteCarloSimulationCount must be a positive number.`)
   }
+  if (dashboardSource.chartHistoryYears != null && !isChartHistoryYears(dashboardSource.chartHistoryYears)) {
+    throw new Error(`Invalid config in ${path}: dashboard.chartHistoryYears must be a whole number from 0 to ${MAX_CHART_HISTORY_YEARS}.`)
+  }
   if (
     dashboardSource.crossoverExpenseCategoryIds != null &&
     (!Array.isArray(dashboardSource.crossoverExpenseCategoryIds) ||
@@ -1628,6 +1643,7 @@ export function parseFireConfig(parsed: unknown, path: string): FireConfig {
       monteCarloInflationStdDev: dashboardSource.monteCarloInflationStdDev ?? DEFAULT_DASHBOARD_CONFIG.monteCarloInflationStdDev,
       monteCarloMinimumWithdrawal: dashboardSource.monteCarloMinimumWithdrawal ?? DEFAULT_DASHBOARD_CONFIG.monteCarloMinimumWithdrawal,
       monteCarloSimulationCount: dashboardSource.monteCarloSimulationCount ?? DEFAULT_DASHBOARD_CONFIG.monteCarloSimulationCount,
+      chartHistoryYears: dashboardSource.chartHistoryYears ?? DEFAULT_DASHBOARD_CONFIG.chartHistoryYears,
       crossoverExpenseCategoryIds: dashboardSource.crossoverExpenseCategoryIds ?? DEFAULT_DASHBOARD_CONFIG.crossoverExpenseCategoryIds,
       crossoverExpenseAdjustmentFactor: dashboardSource.crossoverExpenseAdjustmentFactor ?? DEFAULT_DASHBOARD_CONFIG.crossoverExpenseAdjustmentFactor,
       crossoverSpendHistoryMonths: dashboardSource.crossoverSpendHistoryMonths ?? DEFAULT_DASHBOARD_CONFIG.crossoverSpendHistoryMonths,
