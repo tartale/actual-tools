@@ -303,6 +303,8 @@ export interface DebtPayoff {
 
 export interface CheckOptions {
   currentAge: number
+  // Sets when required minimum distributions start -- see rmdStartAge.
+  birthYear: number | null
   retirementAges: readonly number[]
   planToAge: number
   incomeStreams: readonly RetirementIncomeStream[]
@@ -767,7 +769,7 @@ export async function checkDashboard(
   // toBridgeAccounts) still depends on retirementAge, so it's resolved per scenario like everything
   // else here, not shared across them the way monteCarloHistory above is.
   const bridgeResults = options.retirementAges.map((retirementAge) => {
-    const currentBridgeAccounts = toBridgeAccounts(accounts, balances, contributionsAnnualByAccount, retirementAge, options.irsLifeExpectancy)
+    const currentBridgeAccounts = toBridgeAccounts(accounts, balances, contributionsAnnualByAccount, retirementAge, options.irsLifeExpectancy, options.birthYear)
     const result = simulateBridge(
       currentBridgeAccounts,
       options.currentAge,
@@ -826,6 +828,7 @@ export async function checkDashboard(
     hsaWithdrawalCapAt,
     realizedGainsCapAt,
     options.irsLifeExpectancy,
+    options.birthYear,
   )
 
   // The ACA subsidy cliff, as a chart marker (see renderBridgeChart in app.js) rather than a text

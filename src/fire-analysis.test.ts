@@ -28,6 +28,7 @@ function bridgeAccount(overrides: Partial<BridgeAccount> & Pick<BridgeAccount, "
     name: "Some Account",
     accessAge: null,
     sepp: null,
+    rmd: null,
     annualContribution: 0,
     costBasis: null,
     annualSalary: null,
@@ -633,6 +634,50 @@ describe("cost basis", () => {
     const { timeline } = simulateBridge(accounts, 60, 60, 61, 150_00, 0, [], (_, gains) => Math.max(0, 100_00 - gains))
     expect(timeline[0]?.withdrawalsByAccountId?.ira).toBeCloseTo(50_00, -1)
     expect(timeline[0]?.realizedGains).toBeCloseTo(50_00, -1)
+  })
+})
+
+describe("required minimum distributions", () => {
+  // A tenth of the balance from 75, so the arithmetic stays readable.
+  const rmd = { startAge: 75, amount: (balance: number) => Math.round(balance / 10) }
+  const traditional = (overrides: Partial<BridgeAccount> = {}) =>
+    bridgeAccount({ id: "401k", balance: 100000, isTaxDeferred: true, taxTreatment: "tax-deferred", withdrawalTaxRate: 0.2, withdrawalOrder: 1, rmd, ...overrides })
+  const at = (result: ReturnType<typeof simulateBridge>, age: number) => result.timeline.find((point) => point.age === age)
+
+  it("come out from their start age even when nothing is needed, and are reinvested after tax", () => {
+    const accounts = [traditional(), bridgeAccount({ id: "brokerage", balance: 0, taxTreatment: "taxable", costBasis: 0 })]
+    const result = simulateBridge(accounts, 74, 74, 77, 0, 0)
+    expect(at(result, 74)?.grossTaxDeferredWithdrawal).toBe(0)
+    expect(at(result, 74)?.requiredDistributions).toBeUndefined()
+    expect(at(result, 75)).toMatchObject({ grossTaxDeferredWithdrawal: 10000, requiredDistributions: 10000, withdrawalsByAccountId: { "401k": 10000 } })
+    expect(at(result, 76)?.balancesByAccountId).toEqual({ "401k": 90000, brokerage: 8000 })
+    expect(at(result, 77)?.balancesByAccountId).toEqual({ "401k": 81000, brokerage: 15200 })
+  })
+
+  it("pay for the year first, ahead of an account that would otherwise be drawn before them", () => {
+    const accounts = [bridgeAccount({ id: "roth", balance: 50000, taxTreatment: "tax-free", withdrawalOrder: 0 }), traditional()]
+    // $100 required is $80 after tax; the Roth covers the other $10 of the $90 needed.
+    const result = simulateBridge(accounts, 75, 75, 76, 9000, 0)
+    expect(at(result, 75)?.withdrawalsByAccountId).toMatchObject({ "401k": 10000, roth: 1000 })
+  })
+
+  it("count toward what the account gives when more than the required amount is needed", () => {
+    const result = simulateBridge([traditional()], 75, 75, 76, 16000, 0)
+    expect(at(result, 75)).toMatchObject({ grossTaxDeferredWithdrawal: 20000, requiredDistributions: 10000, withdrawalsByAccountId: { "401k": 20000 } })
+  })
+
+  it("use up the room under a MAGI ceiling", () => {
+    const accounts = [traditional(), bridgeAccount({ id: "roth", balance: 50000, taxTreatment: "tax-free", withdrawalOrder: 0 })]
+    const result = simulateBridge(accounts, 75, 75, 76, 16000, 0, [], () => 12000)
+    expect(at(result, 75)?.withdrawalsByAccountId).toMatchObject({ "401k": 12000, roth: 6400 })
+  })
+
+  it("go to a taxable account of their own when the plan has none, listed only once it's used", () => {
+    const result = simulateBridge([traditional({ returnMean: 0.1 })], 75, 75, 77, 0, 0)
+    expect(result.accounts.map((account) => account.name)).toEqual(["Some Account", "Reinvested distributions"])
+    // Grows like the account it came from.
+    expect(at(result, 76)?.balancesByAccountId?.["reinvested-distributions"]).toBeCloseTo(8800, 6)
+    expect(simulateBridge([traditional()], 75, 75, 77, 8000, 0).accounts).toHaveLength(1)
   })
 })
 
