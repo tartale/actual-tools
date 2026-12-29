@@ -988,7 +988,7 @@ label.checkbox-label, .radio-row label { display: flex; align-items: center; gap
 .bridge-table-el .bt-num { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 /* Two lines: the name, then its chip. The flex column lives on this inner span, not the <th>:
    display:flex directly on a table cell stops it generating a table-cell box at all. */
-.bridge-table-el .bt-head-lines { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.bridge-table-el .bt-head-lines { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
 /* A locked account's cell for that age -- dashed border + dimmed fill echoes the chart's own
    solid/dashed line convention (see bridge-key-dashed above) so the two views read consistently:
    the same account looks "locked" the same way whichever view you're in. */
