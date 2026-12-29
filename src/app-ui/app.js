@@ -3737,19 +3737,22 @@ function closeSuggestions() {
   })
 }
 
-// Rule of 55 is a plain checkbox (independent per account, and independent of that SAME account's
-// own SEPP suggestion below -- the two aren't mutually exclusive, see effectiveAccessAge's own doc
-// comment in fire-dashboard.ts). A SEPP suggestion's own method choice IS mutually exclusive (one
-// account can only actually elect one method), so that's the one native <input type="radio"> group
-// this feature needs -- issue #28's own "don't allow selecting both" rule, satisfied by plain radio
-// semantics rather than extra JS bookkeeping. Neither radio is pre-selected, so "apply nothing for
-// this account's SEPP option" is simply leaving both unchosen.
+// One card per kind of option: its rules once, then the accounts it applies to. Rule of 55 is a
+// checkbox per account. 72(t) methods are radios, since an account can only elect one, except when it
+// takes several accounts to be enough: then one checkbox elects them all, as any fewer wouldn't do.
+// Nothing starts out selected.
 function renderSuggestions(result) {
   const body = document.getElementById("suggestionsBody")
   const applyBtn = document.getElementById("suggestionsApplyBtn")
-  body.innerHTML = ""
+  const percent = (rate) => `${Math.round(rate * 100)}%`
+  // What electing it gets: how long the money lasts in an average market, and the odds.
+  const outcome = ({ depletionAge, successRate }) => `lasts ${depletionAge == null ? "the whole plan" : `until age ${depletionAge}`}${successRate != null ? `, ${percent(successRate)} success` : ""}`
+  const shortfall =
+    result.seppFallsShortAt == null
+      ? ""
+      : `<p class="suggestion-note">72(t) payments wouldn't be enough here: even from every account that could make them, your reachable money would run out at age ${result.seppFallsShortAt}, before the rest opens.</p>`
   if (result.suggestions.length === 0) {
-    body.innerHTML = `<div class="empty-note">No early-access option would improve this plan's outcome right now.</div>`
+    body.innerHTML = `<div class="empty-note">No early-access option would improve this plan's outcome right now.</div>${shortfall}`
     applyBtn.disabled = true
     return
   }
@@ -3758,43 +3761,66 @@ function renderSuggestions(result) {
   // section's own retirement-ages field is already in, not a real personal-timeline fact (unlike
   // the separation/SEPP-start age an applied suggestion goes on to set on a specific account), so
   // it's shown here in the clear, same as elsewhere on this page.
-  const intro = document.createElement("p")
-  intro.textContent = `Targeting the lowest configured retirement age (${result.targetRetirementAge}) -- each option below would unlock money earlier and improve this plan's projected outcome.`
-  body.appendChild(intro)
-  result.suggestions.forEach((s) => {
-    const card = document.createElement("div")
-    card.className = "suggestion-card"
+  const cards = result.suggestions.map((s) => {
     if (s.kind === "rule-of-55") {
-      card.innerHTML = `
-        <label class="suggestion-option">
-          <input type="checkbox" class="suggestion-input" data-kind="rule-of-55" data-account-id="${escapeHtml(s.accountId)}">
-          Elect Rule of 55 for <strong>${escapeHtml(s.accountName)}</strong>
-        </label>
-        <ul class="suggestion-pros-cons">
-          <li>Unlocks this account at separation from that employer, with no 10% early-withdrawal penalty.</li>
-          <li>Only applies to this specific employer plan -- doesn't carry over to an IRA or a different employer's plan.</li>
-        </ul>`
-    } else {
-      const options = s.methodOptions
-        .map(
-          (opt) => `
-        <label class="suggestion-option">
-          <input type="radio" class="suggestion-input" name="sepp-${escapeHtml(s.accountId)}" data-kind="sepp" data-account-id="${escapeHtml(s.accountId)}" data-method="${opt.method}">
-          ${opt.method === "rmd" ? "RMD method" : "Amortization method"}${opt.annualAmount != null ? ` -- ${moneySpan(opt.annualAmount)}/yr` : ""}
-        </label>`,
-        )
-        .join("")
-      card.innerHTML = `
-        <div class="suggestion-card-title">Elect a 72(t) SEPP schedule for <strong>${escapeHtml(s.accountName)}</strong></div>
-        <div class="suggestion-radio-group">${options}</div>
-        <ul class="suggestion-pros-cons">
-          <li>Available for IRAs and other tax-deferred accounts -- no employer separation needed.</li>
-          <li>A binding schedule once started: fixed for 5 years or until age 59½, whichever is later.</li>
-          <li>RMD recalculates (and moves with the market) every year; Amortization is level for the life of the schedule.</li>
-        </ul>`
+      const accounts = s.accounts.map(
+        (account) => `
+          <label class="suggestion-option">
+            <input type="checkbox" class="suggestion-input" data-kind="rule-of-55" data-account-id="${escapeHtml(account.accountId)}">
+            <strong>${escapeHtml(account.accountName)}</strong>
+          </label>`,
+      )
+      return `
+        <div class="suggestion-card">
+          <div class="suggestion-card-title">Elect Rule of 55</div>
+          <ul class="suggestion-pros-cons">
+            <li>Unlocks an account at separation from that employer, with no 10% early-withdrawal penalty.</li>
+            <li>Only applies to that specific employer's plan -- doesn't carry over to an IRA or a different employer's plan.</li>
+          </ul>
+          <div class="suggestion-accounts">${accounts.join("")}</div>
+        </div>`
     }
-    body.appendChild(card)
+    const amount = (option) => `${moneySpan(option.annualAmount)}/yr${option.interestRate != null ? ` at ${Math.round(option.interestRate * 1000) / 10}%` : ""}`
+    const methodName = (option) => (option.method === "rmd" ? "RMD method" : "Amortization method")
+    const accounts = s.together
+      ? `
+          <p class="suggestion-note">No single account's payments are enough. These are the fewest that are together: ${outcome(s.accounts[0].methodOptions[0])}.</p>
+          <label class="suggestion-option">
+            <input type="checkbox" class="suggestion-input" data-kind="sepp-together">
+            Elect all ${s.accounts.length} (${methodName(s.accounts[0].methodOptions[0])})
+          </label>
+          <ul class="suggestion-together">${s.accounts.map((account) => `<li><strong>${escapeHtml(account.accountName)}</strong> -- ${amount(account.methodOptions[0])}</li>`).join("")}</ul>`
+      : `
+          ${s.accounts.length > 1 ? `<p class="suggestion-note">Any one of these is enough on its own.</p>` : ""}
+          ${s.accounts
+            .map(
+              (account) => `
+          <div class="suggestion-account">
+            <strong>${escapeHtml(account.accountName)}</strong>
+            <div class="suggestion-radio-group">${account.methodOptions
+              .map(
+                (option) => `
+              <label class="suggestion-option">
+                <input type="radio" class="suggestion-input" name="sepp-${escapeHtml(account.accountId)}" data-kind="sepp" data-account-id="${escapeHtml(account.accountId)}" data-method="${option.method}">
+                <span>${methodName(option)} -- ${amount(option)}<br><span class="suggestion-note">${outcome(option)}</span></span>
+              </label>`,
+              )
+              .join("")}</div>
+          </div>`,
+            )
+            .join("")}`
+    return `
+        <div class="suggestion-card">
+          <div class="suggestion-card-title">Elect 72(t) payments (SEPP)</div>
+          <ul class="suggestion-pros-cons">
+            <li>Available for IRAs and other tax-deferred accounts -- no employer separation needed.</li>
+            <li>A binding schedule once started: fixed for 5 years or until age 59½, whichever is later. Taking more or less brings back the 10% penalty on every payment already made.</li>
+            <li>RMD recalculates (and moves with the market) every year; Amortization is level for the life of the schedule.</li>
+          </ul>
+          <div class="suggestion-accounts">${accounts}</div>
+        </div>`
   })
+  body.innerHTML = `<p>For retiring at ${result.targetRetirementAge}, the lowest age you're comparing. Now: ${outcome(result)}.</p>${cards.join("")}${shortfall}`
   applyBtn.disabled = false
 }
 
@@ -3805,13 +3831,19 @@ function renderSuggestions(result) {
 // merges partial updates account-side, so this only needs to not race two concurrent PATCHes to the
 // same account against each other.
 async function applySuggestions() {
+  const { targetRetirementAge, suggestions } = suggestionsResult
+  const sepp = suggestions.find((s) => s.kind === "sepp")
+  // The rate is only sent when the payment depends on one, so an account's own is never cleared.
+  const electSepp = (accountId, { method, interestRate }) => patchAccount(accountId, { seppMethod: method, seppStartAge: targetRetirementAge, ...(interestRate != null ? { seppInterestRate: interestRate } : {}) })
   const inputs = [...document.querySelectorAll("#suggestionsBody .suggestion-input:checked")]
-  for (const input of inputs) {
-    const accountId = input.dataset.accountId
-    if (input.dataset.kind === "rule-of-55") {
-      await patchAccount(accountId, { ruleOf55SeparationAge: suggestionsResult.targetRetirementAge })
+  for (const { dataset } of inputs) {
+    if (dataset.kind === "rule-of-55") {
+      await patchAccount(dataset.accountId, { ruleOf55SeparationAge: targetRetirementAge })
+    } else if (dataset.kind === "sepp") {
+      const account = sepp.accounts.find((a) => a.accountId === dataset.accountId)
+      await electSepp(account.accountId, account.methodOptions.find((option) => option.method === dataset.method))
     } else {
-      await patchAccount(accountId, { seppMethod: input.dataset.method, seppStartAge: suggestionsResult.targetRetirementAge })
+      for (const account of sepp.accounts) await electSepp(account.accountId, account.methodOptions[0])
     }
   }
   closeSuggestions()

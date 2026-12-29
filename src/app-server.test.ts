@@ -1699,6 +1699,8 @@ describe("AB_MODE / detached-mode server gate", () => {
 })
 
 describe("GET /api/retirement/suggestions", () => {
+  // Someone who is 55 today, so that a balance is the same at retirement as it is in the fixture.
+  const turning55 = `${new Date().getUTCFullYear() - 55}-01-01`
   // Shared across every test below -- a real, nonzero spend need is what makes a locked-until-59
   // account's balance actually matter (a $0 spend need would never deplete anything, locked or
   // not, and every what-if would look identical to baseline).
@@ -1728,7 +1730,7 @@ describe("GET /api/retirement/suggestions", () => {
     // Not a 72(t) election too: its payments can't be worked out without the IRS life-expectancy
     // table, which isn't loaded here.
     expect(body.suggestions).toEqual([
-      { kind: "rule-of-55", accountId: "401k", accountName: "Fidelity 401k" },
+      { kind: "rule-of-55", accounts: [{ accountId: "401k", accountName: "Fidelity 401k" }] },
     ])
   })
 
@@ -1794,25 +1796,82 @@ describe("GET /api/retirement/suggestions", () => {
       transactionsByAccount: { ira: [{ amount: 300_000_000, transfer_id: null }] }, // $3,000,000
       monthCategories: monthCategoriesFixture,
     })
-    await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [55], planToAge: 90 }) })
+    await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: turning55, retirementAges: [55], planToAge: 90 }) })
     await fetch(`${url}api/retirement/accounts/ira`, { method: "PATCH", body: JSON.stringify({ type: "traditional-ira" }) })
 
     const res = await fetch(`${url}api/retirement/suggestions`)
     const body = await readJson<SuggestionsResult>(res)
-    // Enough to cover $48,000 of spending after tax. $3,000,000 / 36.2 = $82,872.93 -- both methods land on the same figure here since no
-    // seppInterestRate is set (amortization's rate defaults to 0, collapsing to the same plain
-    // division as RMD).
-    expect(body.suggestions).toEqual([
+    // Enough to cover $48,000 of spending after tax: $3,000,000 / 36.2
+    // years = $82,872.93, or more when amortized at the 5% used for an account with no rate of its own.
+    const [sepp] = body.suggestions
+    expect(body.suggestions).toHaveLength(1)
+    if (sepp?.kind !== "sepp") throw new Error("expected a SEPP suggestion")
+    expect(sepp.together).toBe(false)
+    expect(sepp.accounts).toMatchObject([
       {
-        kind: "sepp",
         accountId: "ira",
         accountName: "Vanguard IRA",
         methodOptions: [
-          { method: "rmd", annualAmount: 8287293 },
-          { method: "amortization", annualAmount: 8287293 },
+          { method: "rmd", annualAmount: 8287293, interestRate: null, depletionAge: null },
+          { method: "amortization", interestRate: 0.05, depletionAge: null },
         ],
       },
     ])
+    expect(sepp.accounts[0]?.methodOptions[1]?.annualAmount).toBeGreaterThan(16_000_000)
+    expect(body.depletionAge).toBe(55)
+  })
+
+  it("suggests the fewest accounts that are enough together when none is alone, and says so when nothing is", async () => {
+    writeFileSync(irsLifeExpectancyPath, JSON.stringify({ tableRevisionYear: 2022, source: "test", factorByAge: [36.2] }))
+    const suggestionsFor = async (ids: string[], balance: number) => {
+      const url = await boot({
+        accounts: ids.map((id) => ({ id, name: `IRA ${id}`, offbudget: true, closed: false })),
+        categoryGroups: categoryGroupsFixture,
+        transactionsByAccount: Object.fromEntries(ids.map((id, index) => [id, [{ amount: balance - index * 1000_00, transfer_id: null }]])),
+        monthCategories: monthCategoriesFixture,
+      })
+      await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: turning55, retirementAges: [55], planToAge: 90 }) })
+      for (const id of ids) await fetch(`${url}api/retirement/accounts/${id}`, { method: "PATCH", body: JSON.stringify({ type: "traditional-ira" }) })
+      return readJson<SuggestionsResult>(await fetch(`${url}api/retirement/suggestions`))
+    }
+    // $48,000 of spending takes about $61,500 before tax. At 5%, $600,000 pays roughly $36,000: one
+    // isn't enough, two are, and the third isn't needed.
+    const pair = await suggestionsFor(["s1", "s2", "s3"], 600_000_00)
+    expect(pair.suggestions).toMatchObject([{ kind: "sepp", together: true, accounts: [{ accountId: "s1" }, { accountId: "s2" }] }])
+    expect(pair.suggestions[0]?.accounts).toHaveLength(2)
+    expect(pair.seppFallsShortAt).toBeNull()
+
+    const short = await suggestionsFor(["t1", "t2"], 100_000_00)
+    expect(short).toMatchObject({ suggestions: [], seppFallsShortAt: 55 })
+  })
+
+  it("doesn't suggest payments that only just cover the gap in an average market", async () => {
+    writeFileSync(irsLifeExpectancyPath, JSON.stringify({ tableRevisionYear: 2022, source: "test", factorByAge: [36.2] }))
+    const url = await boot({
+      accounts: [
+        { id: "stock", name: "Brokerage", offbudget: true, closed: false },
+        { id: "small", name: "Small IRA", offbudget: true, closed: false },
+        { id: "large", name: "Large IRA", offbudget: true, closed: false },
+      ],
+      categoryGroups: categoryGroupsFixture,
+      // The brokerage nearly lasts from 55 to 59 by itself, so a little more is all Bridge asks for.
+      transactionsByAccount: { stock: [{ amount: 183_000_00, transfer_id: null }], small: [{ amount: 20_000_00, transfer_id: null }], large: [{ amount: 1_500_000_00, transfer_id: null }] },
+      monthCategories: monthCategoriesFixture,
+    })
+    await fetch(`${url}api/retirement/plan`, { method: "PATCH", body: JSON.stringify({ birthDate: turning55, retirementAges: [55], planToAge: 90 }) })
+    await fetch(`${url}api/retirement/accounts/stock`, { method: "PATCH", body: JSON.stringify({ type: "brokerage", costBasis: 183_000_00 }) })
+    for (const id of ["small", "large"]) await fetch(`${url}api/retirement/accounts/${id}`, { method: "PATCH", body: JSON.stringify({ type: "traditional-ira" }) })
+    const electing = async (id: string) => {
+      await fetch(`${url}api/retirement/accounts/${id}`, { method: "PATCH", body: JSON.stringify({ seppMethod: "amortization", seppStartAge: 55, seppInterestRate: 0.05 }) })
+      const check = await readJson<CheckResult>(await fetch(`${url}api/retirement/check`))
+      await fetch(`${url}api/retirement/accounts/${id}`, { method: "PATCH", body: JSON.stringify({ seppMethod: null, seppStartAge: null, seppInterestRate: null }) })
+      return check.bridgeResults[0]?.depletionAge
+    }
+    // Bridge alone would call either of them enough.
+    expect([await electing("small"), await electing("large")]).toEqual([null, null])
+    const body = await readJson<SuggestionsResult>(await fetch(`${url}api/retirement/suggestions`))
+    expect(body.depletionAge).toBe(58)
+    expect(body.suggestions.flatMap((s) => s.accounts.map((a) => a.accountId))).toEqual(["large"])
   })
 
   it("does not suggest anything for an account with nothing left to unlock", async () => {
@@ -1877,7 +1936,7 @@ describe("GET /api/retirement/suggestions", () => {
     const body = await readJson<SuggestionsResult>(res)
     expect(body.targetRetirementAge).toBe(55)
     expect(body.suggestions).toEqual([
-      { kind: "rule-of-55", accountId: "401k", accountName: "Fidelity 401k" },
+      { kind: "rule-of-55", accounts: [{ accountId: "401k", accountName: "Fidelity 401k" }] },
     ])
   })
 })
