@@ -13,7 +13,7 @@ detached port 4279) against the new `main`, not just leave whatever was already 
 `./actual service stop --dev --mode linked`/`--mode detached`, run right after merging
 [[detached-mode]]'s unification PR, both reported success but left the actual dev processes
 running untouched (a real bug in `./actual` itself: `serviceStop`/`serviceStatus` silently
-dropped `--dev` and always targeted the CONTAINER port -- fixed same session, PR #48). The user
+dropped `--dev` and always targeted the production port -- fixed same session, PR #48). The user
 then hit a stale, pre-merge error (`annualExpenses must be a non-negative number` -- a route shape
 that predated the unification) on port 4279 because the old process was still answering requests
 there. A fresh restart after every landing is the general practice that makes this class of bug

@@ -33,7 +33,7 @@ deliberate pin, not a leftover) -- reset the affected field to its true default 
 
 **Second occurrence (2026-09-17):** while live-verifying the `mortgageBalanceAsOf` zero-clearing fix
 (a bug report about not being able to clear "Extra Principal"), I typed `0` into the mortgage's
-"Balance as of" field on the user's real Prince Circle Mortgage account to exercise the
+"Balance as of" field on a real mortgage account to exercise the
 `zeroBehavior: "allow"` path, and never reset it back afterward -- same failure as above, several
 turns later a different task ("let's make that panel even smaller" for the toolbar) ran to
 completion before the user reported "I don't see my debt payoff marker anymore" on an unrelated
@@ -45,11 +45,11 @@ zeroBehavior is `"clear"`, so typing `0` there correctly nulled it out -- correc
 bug being verified, but still a leftover once the verification was done).
 
 **Recovery technique worth reusing**: this time, unlike the first occurrence, the exact original
-values were recoverable -- `/workspace/data/config.json` (the container/prod-mounted copy, not
-touched by dev-server testing; see [[sre-deployment-responsibility]]'s dev-vs-container split) still
-had the real `mortgageBalanceAsOf: 52469806` and `mortgageExtraPrincipal: 50000`. Before assuming a
+values were recoverable -- `/workspace/data/config.json` (production's copy, not touched by
+dev-server testing; see [[sandbox-native-service]]) still had the real `mortgageBalanceAsOf` and
+`mortgageExtraPrincipal`. Before assuming a
 value is unrecoverable and falling back to "reset to null and say so," check whether a second,
-untouched copy of the same data exists (a container-mounted config, a recent export, a git-tracked
+untouched copy of the same data exists (production's config, a recent export, a git-tracked
 fixture) -- diff just the specific fields suspected of drifting (not the whole file/account, since
 the two copies can have OTHER, legitimate differences from normal dev-ahead-of-prod drift) and
 restore only those via the real API, not a raw file overwrite.

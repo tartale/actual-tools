@@ -231,23 +231,23 @@ always using this repo's own `./data` directly:
 - **`AB_DATA_DIR`** — `config.json` lives in a mounted directory
   (`./data`), and a relative path there resolves against the *docker
   daemon's host*, not against wherever compose was run from. Those differ
-  whenever the daemon is remote or the repo is reached through a container,
-  and the symptom is `Bind mount failed: '…' does not exist`. Set this to
+  when the daemon runs on another machine, and the symptom is
+  `Bind mount failed: '…' does not exist`. Set this to
   the host's own absolute path in that case. Linked mode only — detached
   mode has no mounted directory at all (nothing it does ever touches disk).
-- **`AB_HOST_ALIAS`** — a container on the bridge network often can't
-  reach the host's LAN address even though it resolves; requests just hang
-  and surface as a bare `fetch failed`. Set this to the hostname in the
-  server URL you log in with, and compose maps it to `host-gateway`, which
-  routes back through the bridge. Not needed if Actual is reachable by
-  plain IP. Linked mode only, for the same reason as `AB_DATA_DIR` above.
+- **`AB_HOST_ALIAS`** — if your Actual server runs on the same machine as
+  the container, logging in with that machine's hostname can fail with a
+  bare `fetch failed`. Set this to the hostname in the server URL you log
+  in with, and the container reaches it directly. Linked mode only, for
+  the same reason as `AB_DATA_DIR` above.
 - **`AB_PORT`** / **`AB_DETACHED_PORT`** — the published port for the
   linked / detached container respectively, if you want either somewhere
   other than its own default. Set by `service start -p N --mode ...`
-  automatically; only worth setting directly in `.envrc` if you run
+  automatically; only worth setting directly if you run
   `docker compose up -d` yourself instead of through the dispatcher.
 
-All of the above belong in `.envrc`. The image itself installs nothing:
+Set any of these in your shell or in a `.env` file next to
+`compose.yaml`. The image itself installs nothing:
 this repo has no runtime dependencies and Node runs the TypeScript
 directly, so the image is the base plus `src/`.
 
@@ -917,7 +917,7 @@ are computed and drawn in this app. Two things get checked:
   "accounts": [
     { "match": "<account id>", "type": "traditional-401k", "allocationPreset": "equity-80", "monthlyContribution": 150000 }
   ],
-  "dashboard": { "birthDate": "1976-07-31", "retirementAges": [55, 60], "planToAge": 100 }
+  "dashboard": { "birthDate": "1980-01-15", "retirementAges": [55, 60], "planToAge": 100 }
 }
 ```
 
