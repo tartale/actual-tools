@@ -648,7 +648,7 @@ describe.skipIf(!browser)("Bridge table view in a browser", () => {
     const path = await download.path()
     const content = readFileSync(path, "utf8")
     const [header, firstDataRow] = content.split("\r\n")
-    expect(header?.split(",")).toEqual(["Age", "Tax-deferred", "Roth conversion", "Non-taxable", "%FPL", "MAGI", "Expenses", "Brokerage", "Fidelity 401k"])
+    expect(header?.split(",")).toEqual(["Age", "Expenses", "Tax-deferred", "Roth conversion", "Non-taxable", "%FPL", "MAGI", "Brokerage", "Fidelity 401k"])
     // Plain numbers, not the rendered table's own $-formatted/masked text -- 4000000/100 = 40000.00.
     expect(firstDataRow).toContain("40000.00")
     expect(errors).toEqual([])
