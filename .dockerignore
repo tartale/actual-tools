@@ -10,6 +10,7 @@ node_modules
 # passes it, and nothing else.
 .env
 .envrc
+.private-terms
 
 # Run-time data, mounted as a volume instead (see compose.yaml). config.json/session.json in
 # particular are rewritten by the app, so a copy baked into the image would be a stale shadow of

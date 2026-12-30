@@ -100,7 +100,8 @@ function usage() {
     "budget" "Set category budgets or flag unusual spending. See './actual budget --help'." \
     "transactions" "Work with individual transactions. See './actual transactions --help'." \
     "service" "Run the companion app directly, in the background. See './actual service --help'." \
-    "vendor" "Check vendored third-party files against upstream. See './actual vendor --help'."
+    "vendor" "Check vendored third-party files against upstream. See './actual vendor --help'." \
+    "privacy" "Check for real credentials and personal data before publishing. See './actual privacy --help'."
   exit "${exitCode}"
 }
 
@@ -770,6 +771,7 @@ function main() {
     transactions) commandTransactions "$@" ;;
     service) commandService "$@" ;;
     vendor) commandVendor "$@" ;;
+    privacy) exec ./src/privacy-check.ts "$@" ;;
     -h|--help|help) usage 0 ;;
     *)
       echo "Unknown command: ${command}" >&2

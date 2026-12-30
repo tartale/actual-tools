@@ -11,6 +11,11 @@ run, with nothing about their own hosting or network.
 
 **Why:** the GitHub repo is public, and memories in `.claude/memory/` are committed to it.
 
+A hook blocks commits, pushes and `gh` posts containing known private values
+(`./actual privacy`, see docs/reference.md). It can't catch a value it doesn't know, or one in an image
+or a `--body-file`, so the rule below still matters. If it blocks something, change the text; never
+route around it.
+
 **How to apply:** use made-up names, dates and figures in examples and tests. Report a check against a
 real plan as "matched exactly", without the numbers. Details of the user's own network, hosting or
 finances go in user-scope memory, never here. The same goes for commit messages, PRs and issues.
