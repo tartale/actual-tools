@@ -14,3 +14,6 @@ data-source.json
 # alongside them. The directory itself is tracked so the bind mount has something to attach to.
 data/*
 !data/.gitkeep
+
+# Extra values ./actual privacy looks for: one per line, real ones, so never committed.
+.private-terms

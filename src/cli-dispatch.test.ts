@@ -31,7 +31,7 @@ describe("./actual dispatcher", () => {
     // Asking for help is not getting it wrong. This exited 1 once.
     const result = await actual(["--help"])
     expect(result.code).toBe(0)
-    for (const command of ["build", "lint", "test", "budget", "transactions", "service", "vendor"]) {
+    for (const command of ["build", "lint", "test", "budget", "transactions", "service", "vendor", "privacy"]) {
       expect(result.stderr + result.stdout).toContain(command)
     }
   }, 30000)
@@ -54,6 +54,7 @@ describe("./actual dispatcher", () => {
     // "check --help" exits before vendor-check.ts's own main() ever reaches its live GitHub
     // request, same as every other case here -- no network involved.
     { group: "vendor", subcommands: ["check"] },
+    { group: "privacy", subcommands: ["check", "text"] },
   ])("$group", ({ group, subcommands }) => {
     it("lists its subcommands for --help and exits 0", async () => {
       const result = await actual([group, "--help"])

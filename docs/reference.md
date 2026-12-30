@@ -42,6 +42,7 @@ Every task in this repo runs through one dispatcher, from any directory:
 ./actual service start                     # run the companion app in the background (see below)
 ./actual build image                       # build the image that service runs
 ./actual vendor check                      # check vendored third-party files against upstream
+./actual privacy check                     # look for private details before publishing
 ```
 
 ## `./actual budget set-values`
@@ -980,6 +981,26 @@ rather than silent, so a future session can decide whether to re-vendor.
 Needs network access, so it's a manual, on-demand command rather than
 part of `./actual test`.
 
+### Keeping private details out of this repo
+
+This repo is public, and the machine you run it on holds a real budget.
+
+```
+./actual privacy check          # uncommitted changes, plus commits not on origin yet
+./actual privacy text < notes   # any other text, such as a pull request description
+```
+
+Both look for the credentials, server address, birth dates, exact amounts and
+names in this machine's own `session.json`, `config.json` and `.env*` files,
+and for any email or private network address. Round amounts, and names the repo
+already uses, don't count. List anything else to protect, such as account
+names, in a gitignored `.private-terms` file, one per line. A match is reported
+by file and kind, never by value.
+
+Claude Code runs both before every commit, push, pull request and comment
+(`.claude/hooks/privacy-gate.sh`), and a match blocks the command. If you commit
+by hand, run `./actual privacy check` before you push.
+
 ## Layout
 
 ```
@@ -1009,6 +1030,7 @@ src/                     TypeScript sources and their tests
   anomalies.ts           executable CLI
   match-uncleared.ts     executable CLI
   vendor-check.ts        executable CLI: ./actual vendor check
+  privacy-check.ts       executable CLI: ./actual privacy, the check for private details
   *.test.ts              vitest unit tests
 eslint.config.js         flat config, type-aware rules via typescript-eslint (app-ui/*.js excluded -- plain browser JS, not part of the Node project)
 ```
