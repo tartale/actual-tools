@@ -217,7 +217,8 @@ function unpublished(): AddedText[] {
 // Function to get who the next commit would be attributed to, or "" when git has no identity set.
 function nextAuthor(): string {
   try {
-    return git(["var", "GIT_AUTHOR_IDENT"])
+    // Without an identity git explains how to set one, which only the commit itself needs to say.
+    return execFileSync("git", ["var", "GIT_AUTHOR_IDENT"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
   } catch {
     return ""
   }
