@@ -1,3 +1,4 @@
+- [Current role and mode](current-role-and-mode.md) — **Developer (independent) and SRE**; start every session with these until the user changes them
 - [set-budget migration](set-budget-migration.md) — bash→TS rewrite in progress, driven partly by a possible future FIRE forecasting add-on
 - [Actual Budget API shape](actual-budget-api-shape.md) — live REST shape of the self-hosted API these scripts call, incl. the carryover balance bug/fix
 - [Sandbox toolchain policy](sandbox-toolchain-policy.md) — bake tools into the sandbox image (incl. Playwright + its browsers-path gotcha); pin dependency versions by major only
