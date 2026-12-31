@@ -39,7 +39,7 @@ const VENDORED_FILES: readonly VendoredFile[] = [
 ]
 
 const HELP_PAGE: HelpPage = {
-  usage: "./actual vendor check",
+  usage: "./runway vendor check",
   description:
     "Checks every vendored third-party file against its upstream source on GitHub, by comparing " +
     "git blob hashes -- no content is fetched or diffed, just whether upstream's file at that path " +
@@ -64,7 +64,7 @@ interface GithubContentsResponse {
 async function currentBlobSha(file: VendoredFile): Promise<string> {
   const url = `https://api.github.com/repos/${file.owner}/${file.repo}/contents/${file.upstreamPath}`
   const res = await fetch(url, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "actual-tools-vendor-check" },
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "runway-vendor-check" },
   })
   if (!res.ok) {
     throw new Error(`GitHub API request failed (${res.status} ${res.statusText}) for ${url}`)

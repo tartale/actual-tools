@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Shared help-formatting helpers for this repo's bash tools (actual, match-uncleared.sh),
+# Shared help-formatting helpers for this repo's bash tools (runway, match-uncleared.sh),
 # matching the look of src/cli-format.ts: a bold "Usage:" line, then labelled "─ Label ────"
 # rules with a name/description column aligned to that section's own widest name.
 #

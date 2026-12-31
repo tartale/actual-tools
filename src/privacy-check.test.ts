@@ -66,7 +66,7 @@ describe("in a repo", () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "privacy-check-"))
-    for (const path of ["actual", "lib", ".claude/hooks", "src/privacy-check.ts", "src/cli-format.ts", ".gitignore", "package.json"]) cpSync(join(REPO_ROOT, path), join(dir, path), { recursive: true })
+    for (const path of ["runway", "lib", ".claude/hooks", "src/privacy-check.ts", "src/cli-format.ts", ".gitignore", "package.json"]) cpSync(join(REPO_ROOT, path), join(dir, path), { recursive: true })
     git("init", "-q", "-b", "main")
     put("notes.md", "Social Security\n")
     git("add", "-A")

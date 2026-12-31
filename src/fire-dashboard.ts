@@ -409,7 +409,7 @@ export function buildSpendingPhases(
 
 export const MONTE_CARLO_WIDGET_HEIGHT = 4
 
-// The Monte Carlo assumptions a person can configure (./actual configure) instead of this module
+// The Monte Carlo assumptions a person can configure (./runway configure) instead of this module
 // hardcoding them. Shape matches MonteCarloCardMeta's own configurable fields exactly (minus pots/
 // spendingPhases/contributions/currentAge/targetAge, which are always derived from real data).
 export interface MonteCarloAssumptions {

@@ -1,12 +1,12 @@
 ---
 name: sandbox-native-service
-description: How ./actual service runs without docker (native node process) -- ports, data path, pidfile scheme, releases, SessionStart hook, and what to do after a merge or restart
+description: How ./runway service runs without docker (native node process) -- ports, data path, pidfile scheme, releases, SessionStart hook, and what to do after a merge or restart
 metadata:
   node_type: memory
   type: project
 ---
 
-`./actual service start/status/stop/restart/logs` pick one of two paths with a `dockerAvailable()`
+`./runway service start/status/stop/restart/logs` pick one of two paths with a `dockerAvailable()`
 check, made on every call:
 
 - **Docker present**: `docker compose up -d`, for anyone self-hosting from `compose.yaml` or the
@@ -29,7 +29,7 @@ working tree. The UI files are read from disk on every request, so running from 
 put every saved edit or branch switch straight into production.
 
 **How to apply**:
-- After merging to `main`, run `./actual service deploy`, which updates and restarts both modes.
+- After merging to `main`, run `./runway service deploy`, which updates and restarts both modes.
   `service restart` and the SessionStart hook reuse the existing release, so neither picks up a merge.
-- After a restart, run `./actual service status` for both modes, then
+- After a restart, run `./runway service status` for both modes, then
   `curl -s --max-time 20 http://localhost:4276/api/retirement/check`. The first request is slow.

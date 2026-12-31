@@ -1,6 +1,6 @@
 ---
 name: app-budget-section
-description: "Design/status of ./actual app's Budget section -- the category+month picker, its month roll animation, hidden-category handling, and the browser-driven bugs found building it"
+description: "Design/status of ./runway app's Budget section -- the category+month picker, its month roll animation, hidden-category handling, and the browser-driven bugs found building it"
 metadata: 
   node_type: memory
   type: project
@@ -8,12 +8,12 @@ metadata:
   originSessionId: e2895bd5-4b33-4a55-8b6d-f01dc8ec722d
 ---
 
-`./actual app` gained a **Budget** section (nav: Budget / Retirement, with
+`./runway app` gained a **Budget** section (nav: Budget / Retirement, with
 Budget the default landing page). A disabled "Transactions -- Planned" nav item
 sat between them for a while and was removed 2026-09-10: working with
 individual transactions is one-shot, scriptable work that the CLI does well
-(`./actual transactions match-uncleared`) and a page adds nothing to. It is the web
-equivalent of `./actual budget set-values` and `./actual budget anomalies`,
+(`./runway transactions match-uncleared`) and a page adds nothing to. It is the web
+equivalent of `./runway budget set-values` and `./runway budget anomalies`,
 sharing `src/budget-tools.ts` with both CLIs so there is one implementation
 rather than two drifting apart.
 
@@ -225,7 +225,7 @@ Actual server is needed, because `startAppServer` runs *inside* the vitest
 process, so its outbound calls are stubbed with `vi.stubGlobal("fetch", ...)`
 exactly as `app-server.test.ts` already does. Only the browser is
 out-of-process. It skips itself with a warning when Playwright's browsers
-aren't installed (mirroring `./actual lint`'s missing-shellcheck behaviour),
+aren't installed (mirroring `./runway lint`'s missing-shellcheck behaviour),
 and it typechecks under its own `src/browser-tests/tsconfig.json` so the DOM
 lib those in-browser callbacks need never reaches the Node-only code -- adding
 `dom` to the root `lib` would let `document` compile inside `app-server.ts`.

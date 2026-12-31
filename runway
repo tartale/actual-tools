@@ -43,7 +43,7 @@ function runDirForMode() {
 # each service. Only meaningful when docker is actually available (see dockerAvailable) -- a sandbox
 # with no docker runs this mode as a plain background process instead (see runDirForMode).
 function containerNameForMode() {
-  if [[ "$1" == "detached" ]]; then echo "actual-tools-detached"; else echo "actual-tools"; fi
+  if [[ "$1" == "detached" ]]; then echo "runway-detached"; else echo "runway"; fi
 }
 
 # Function to print the compose service name for a mode -- matches compose.yaml's own service keys.
@@ -89,37 +89,37 @@ function assembleRelease() {
 # Function to display usage and exit. Takes the exit code: 0 for an explicit --help, 1 for an error.
 function usage() {
   local exitCode="${1:-1}"
-  cliUsage "./actual COMMAND [ARGS]"
+  cliUsage "./runway COMMAND [ARGS]"
   echo >&2
   echo "Every command runs from the repository root, whatever directory you invoke it from." >&2
   echo >&2
   cliSection "Commands" \
-    "build" "Type-check the sources, or build the container image. See './actual build --help'." \
+    "build" "Type-check the sources, or build the container image. See './runway build --help'." \
     "lint" "Run eslint over the TypeScript and shellcheck over the shell scripts." \
     "test" "Run the unit test suite." \
-    "budget" "Set category budgets or flag unusual spending. See './actual budget --help'." \
-    "transactions" "Work with individual transactions. See './actual transactions --help'." \
-    "service" "Run the companion app directly, in the background. See './actual service --help'." \
-    "vendor" "Check vendored third-party files against upstream. See './actual vendor --help'." \
-    "privacy" "Check for real credentials and personal data before publishing. See './actual privacy --help'."
+    "budget" "Set category budgets or flag unusual spending. See './runway budget --help'." \
+    "transactions" "Work with individual transactions. See './runway transactions --help'." \
+    "service" "Run the companion app directly, in the background. See './runway service --help'." \
+    "vendor" "Check vendored third-party files against upstream. See './runway vendor --help'." \
+    "privacy" "Check for real credentials and personal data before publishing. See './runway privacy --help'."
   exit "${exitCode}"
 }
 
 # Function to display usage for the budget subcommand group and exit
 function budgetUsage() {
   local exitCode="${1:-1}"
-  cliUsage "./actual budget SUBCOMMAND [ARGS]"
+  cliUsage "./runway budget SUBCOMMAND [ARGS]"
   echo >&2
   cliSection "Subcommands" \
-    "set-values" "Set category budgets. See './actual budget set-values --help'." \
-    "anomalies" "Flag categories with unusual spending. See './actual budget anomalies --help'."
+    "set-values" "Set category budgets. See './runway budget set-values --help'." \
+    "anomalies" "Flag categories with unusual spending. See './runway budget anomalies --help'."
   exit "${exitCode}"
 }
 
 # Function to display usage for the transactions subcommand group and exit
 function transactionsUsage() {
   local exitCode="${1:-1}"
-  cliUsage "./actual transactions SUBCOMMAND [ARGS]"
+  cliUsage "./runway transactions SUBCOMMAND [ARGS]"
   echo >&2
   cliSection "Subcommands" \
     "match-uncleared" "Tag uncleared transactions that match a cleared one."
@@ -129,15 +129,15 @@ function transactionsUsage() {
 # Function to display usage for the build subcommand group and exit
 function buildUsage() {
   local exitCode="${1:-1}"
-  cliUsage "./actual build [SUBCOMMAND] [ARGS]"
+  cliUsage "./runway build [SUBCOMMAND] [ARGS]"
   echo >&2
   echo "With no subcommand, type-checks the TypeScript sources." >&2
   echo >&2
   cliSection "Subcommands" \
-    "image" "Build the container image the service runs (tags actual-tools:local)."
+    "image" "Build the container image the service runs (tags runway:local)."
   echo >&2
   cliSection "Options (image)" \
-    "-t, --tag TAG" "Tag to apply instead of actual-tools:local." \
+    "-t, --tag TAG" "Tag to apply instead of runway:local." \
     "--platform P" "Build for this platform instead of the host's."
   exit "${exitCode}"
 }
@@ -145,7 +145,7 @@ function buildUsage() {
 # Function to display usage for the service subcommand group and exit
 function serviceUsage() {
   local exitCode="${1:-1}"
-  cliUsage "./actual service SUBCOMMAND [ARGS]"
+  cliUsage "./runway service SUBCOMMAND [ARGS]"
   echo >&2
   cliSection "Subcommands" \
     "start" "Start the app in the background (a plain node process, pidfile under .tmp/run)." \
@@ -165,7 +165,7 @@ function serviceUsage() {
 # Function to display usage for the vendor subcommand group and exit
 function vendorUsage() {
   local exitCode="${1:-1}"
-  cliUsage "./actual vendor SUBCOMMAND [ARGS]"
+  cliUsage "./runway vendor SUBCOMMAND [ARGS]"
   echo >&2
   cliSection "Subcommands" \
     "check" "Check vendored third-party files against upstream (git blob hash, no content diff)."
@@ -177,7 +177,7 @@ function vendorUsage() {
 function requireDocker() {
   if ! command -v docker &> /dev/null; then
     echo "docker not found; it is required to build or run the service." >&2
-    echo "Run './actual service start --dev' to run from the sources instead." >&2
+    echo "Run './runway service start --dev' to run from the sources instead." >&2
     exit 1
   fi
   if ! docker info &> /dev/null; then
@@ -251,7 +251,7 @@ function commandBuild() {
 function buildImage() {
   requireDocker
 
-  local tag="actual-tools:local"
+  local tag="runway:local"
   local platformArgs=()
   while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -297,7 +297,7 @@ function commandLint() {
   local shellScripts=()
   while IFS= read -r script; do
     shellScripts+=("${script}")
-  done < <(git ls-files '*.sh' actual)
+  done < <(git ls-files '*.sh' runway)
   shellcheck "${shellScripts[@]}"
 
   echo "Lint OK."
@@ -484,8 +484,8 @@ function serviceStart() {
   fi
 
   if dockerAvailable; then
-    if ! docker image inspect actual-tools:local &> /dev/null; then
-      echo "No actual-tools:local image yet -- building it now (first run only)." >&2
+    if ! docker image inspect runway:local &> /dev/null; then
+      echo "No runway:local image yet -- building it now (first run only)." >&2
       buildImage
     fi
     local composeService
@@ -601,9 +601,9 @@ function serviceStatus() {
   fi
 
   if portListening "${port}"; then
-    echo "          Stop with: ./actual service stop${modeFlag}${devFlag}"
+    echo "          Stop with: ./runway service stop${modeFlag}${devFlag}"
   else
-    echo "          Start with: ./actual service start${modeFlag}${devFlag}"
+    echo "          Start with: ./runway service start${modeFlag}${devFlag}"
   fi
 }
 
@@ -714,7 +714,7 @@ function serviceDeploy() {
     *) echo "Unknown option: $1" >&2; serviceUsage ;;
   esac
   if dockerAvailable; then
-    echo "The service runs as a container here; use './actual build image' then 'service restart'." >&2
+    echo "The service runs as a container here; use './runway build image' then 'service restart'." >&2
     exit 1
   fi
 
@@ -730,7 +730,7 @@ function serviceDeploy() {
   serviceStart --mode detached
 
   if ! httpOk "${LINKED_SERVICE_PORT}" || ! httpOk "${DETACHED_SERVICE_PORT}"; then
-    echo "Deployed, but not every mode is answering; see './actual service logs'." >&2
+    echo "Deployed, but not every mode is answering; see './runway service logs'." >&2
     exit 1
   fi
 }

@@ -306,6 +306,7 @@ describe("checkDashboard in file mode (actualConfig: null)", () => {
 // out of the window over time and make these tests flaky.
 function monthsAgo(n: number): string {
   const d = new Date()
+  d.setUTCDate(1) // the 31st of a shorter month would roll into the next one
   d.setUTCMonth(d.getUTCMonth() - n)
   return d.toISOString().slice(0, 10)
 }
@@ -493,6 +494,7 @@ describe("checkDashboard with the Actual-backed AccountDataSource (regression: #
     const monthlySpend = [-200000, -220000, -190000, -180000, -5000000]
     const month = (monthsAgo: number) => {
       const d = new Date()
+      d.setUTCDate(1) // the 31st of a shorter month would roll into the next one
       d.setUTCMonth(d.getUTCMonth() - monthsAgo)
       return d.toISOString().slice(0, 7)
     }

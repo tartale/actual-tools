@@ -11,5 +11,5 @@ fi
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 # Exit code 2 is what blocks the command and shows Claude why, so anything going wrong here blocks too.
-./actual privacy text <<< "${input}" || exit 2
-./actual privacy check || exit 2
+./runway privacy text <<< "${input}" || exit 2
+./runway privacy check || exit 2

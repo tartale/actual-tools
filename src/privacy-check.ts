@@ -30,7 +30,7 @@ export interface PrivacyFinding {
 }
 
 const HELP_PAGE: HelpPage = {
-  usage: "./actual privacy COMMAND [OPTIONS]",
+  usage: "./runway privacy COMMAND [OPTIONS]",
   description:
     "Checks for real credentials and personal data before they reach this public repo. Looks for the values in " +
     "this machine's own session.json, config.json and .env files, anything listed in .private-terms, and any " +
@@ -235,7 +235,7 @@ function main(): void {
   const [command, ...rest] = process.argv.slice(2)
   if ([command, rest[0]].some((argument) => argument === "-h" || argument === "--help")) {
     const known = command === "check" || command === "text"
-    process.stdout.write(`${renderHelp(process.stdout, known ? { ...HELP_PAGE, usage: `./actual privacy ${command} [OPTIONS]` } : HELP_PAGE)}\n`)
+    process.stdout.write(`${renderHelp(process.stdout, known ? { ...HELP_PAGE, usage: `./runway privacy ${command} [OPTIONS]` } : HELP_PAGE)}\n`)
     return
   }
   if (command !== "check" && command !== "text") usage(command == null ? "Missing subcommand" : `Unknown privacy subcommand: ${command}`)

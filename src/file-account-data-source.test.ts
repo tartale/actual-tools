@@ -6,6 +6,7 @@ import type { FileTransactionRow } from "./file-account-data-source.ts"
 // Dates relative to "now" (not hardcoded) -- see fire-generate.test.ts's own monthsAgo for why.
 function monthsAgo(n: number): string {
   const d = new Date()
+  d.setUTCDate(1) // the 31st of a shorter month would roll into the next one
   d.setUTCMonth(d.getUTCMonth() - n)
   return d.toISOString().slice(0, 10)
 }

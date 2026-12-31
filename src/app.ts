@@ -24,7 +24,7 @@ import type { HelpPage } from "./cli-format.ts"
 
 // A fixed default, not an OS-assigned ephemeral one -- the page's own hot-reload (see
 // app-server.ts's buildId) has a browser tab poll this same server across a restart, which only
-// works if the restart lands on the same port. `./actual`'s dispatcher runs this under `node
+// works if the restart lands on the same port. `./runway`'s dispatcher runs this under `node
 // --watch` precisely so a source edit restarts the server automatically; an ephemeral port would
 // silently break that combination (the tab would keep polling a now-dead port forever). Pass
 // `-p 0` to opt back into the old OS-assigned behavior if you'd rather have that.
@@ -58,7 +58,7 @@ interface Options {
 }
 
 const HELP_PAGE: HelpPage = {
-  usage: "./actual app [OPTIONS]",
+  usage: "./runway app [OPTIONS]",
   description:
     "Launches the local companion app: a web page for configuring retirement/FIRE accounts and " +
     "assumptions, and checking them against a Bridge/Monte Carlo analysis. More sections (bulk " +

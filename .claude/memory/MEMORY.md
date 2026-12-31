@@ -2,14 +2,14 @@
 - [set-budget migration](set-budget-migration.md) — bash→TS rewrite in progress, driven partly by a possible future FIRE forecasting add-on
 - [Actual Budget API shape](actual-budget-api-shape.md) — live REST shape of the self-hosted API these scripts call, incl. the carryover balance bug/fix
 - [Sandbox toolchain policy](sandbox-toolchain-policy.md) — bake tools into the sandbox image (incl. Playwright + its browsers-path gotcha); pin dependency versions by major only
-- [FIRE dashboard](fire-dashboard.md) — `./actual app` companion web app (retirement/FIRE section), built on Actual's own native dashboard widgets, not reimplemented FIRE math
-- [App Budget section](app-budget-section.md) — `./actual app`'s Budget tabs: the category/month picker, its month-roll animation, hidden categories, and the browser-driven bugs behind them
+- [FIRE dashboard](fire-dashboard.md) — `./runway app` companion web app (retirement/FIRE section), built on Actual's own native dashboard widgets, not reimplemented FIRE math
+- [App Budget section](app-budget-section.md) — `./runway app`'s Budget tabs: the category/month picker, its month-roll animation, hidden categories, and the browser-driven bugs behind them
 - [Bridge burndown chart](bridge-burndown-chart.md) — Retirement page's burndown chart, summary tiles, and Stale detection: the scale-distortion fix, Target Income %, the missing-Monte-Carlo-widget drift bug, and the Configure/Analyze tab merge into one foldable-card page
-- [Monte Carlo vendoring](monte-carlo-vendoring.md) — vendored actualbudget/actual's own MIT-licensed simulation engine to run in-app, plus its own fan chart on Analysis; noUncheckedIndexedAccess, the missing-startingBalance bug, the median-scaled/clipped-band fix, `./actual vendor check`
+- [Monte Carlo vendoring](monte-carlo-vendoring.md) — vendored actualbudget/actual's own MIT-licensed simulation engine to run in-app, plus its own fan chart on Analysis; noUncheckedIndexedAccess, the missing-startingBalance bug, the median-scaled/clipped-band fix, `./runway vendor check`
 - [Crossover self-containment](crossover-self-containment.md) — SUPERSEDED (see bridge-burndown-chart's 6th follow-up): the crossover-card widget this covered was removed entirely; kept for historical reasoning only
 - [Live-testing cleanup discipline](live-testing-cleanup-discipline.md) — an unverified `/dev/null`-piped reset left the user's real config.json pinned wrong for a full turn; always confirm a cleanup PATCH's response, never fire-and-forget it
-- [Running the service](sandbox-native-service.md) — `./actual service` with or without docker: ports, data paths, releases; run `service deploy` after a merge, `service status` after a restart
-- [./actual service stop gotcha](actual-service-stop-gotcha.md) — FIXED 2026-09-22; kept for the "dev servers are always fair game, production isn't" rule
+- [Running the service](sandbox-native-service.md) — `./runway service` with or without docker: ports, data paths, releases; run `service deploy` after a merge, `service status` after a restart
+- [./runway service stop gotcha](actual-service-stop-gotcha.md) — FIXED 2026-09-22; kept for the "dev servers are always fair game, production isn't" rule
 - [Detached mode](detached-mode.md) — issue #38's standalone FIRE calculator (AB_MODE deployment, rich editor, seeded defaults, CSV import-to-seed, transactions upload unified onto file mode's own chip+modal UI); epic's phase list closed out 2026-09-22
 - [Fresh restart dev servers on landing](fresh-restart-dev-servers-on-landing.md) — after any merge to main, kill+restart both --dev servers rather than trusting a stop step silently worked
 - [Expense Projection Type](expense-projection-type.md) — Mean/Median/Hampel Filtered Median reintroduced 2026-09-22 as a real input this time, ported from Actual's own crossover-spreadsheet.ts; wired into both Actual-mode and file/detached-mode spend calculations

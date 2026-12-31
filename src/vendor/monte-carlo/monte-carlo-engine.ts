@@ -5,7 +5,7 @@
 // this directory, or https://github.com/actualbudget/actual/blob/master/LICENSE.txt.
 //
 // Run in-process instead of only configuring Actual's own monte-carlo-card widget and viewing the
-// result there -- see .claude/memory/monte-carlo-vendoring.md for why, and `./actual vendor check`
+// result there -- see .claude/memory/monte-carlo-vendoring.md for why, and `./runway vendor check`
 // for the drift check against the commit pinned above. Kept as close to a verbatim copy as
 // possible (including the runDetail/captureRunDetail drill-in machinery this app doesn't wire up
 // yet) so that check's diff reflects real upstream changes, not our own edits tangled in with

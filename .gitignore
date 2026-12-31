@@ -15,5 +15,5 @@ data-source.json
 data/*
 !data/.gitkeep
 
-# Extra values ./actual privacy looks for: one per line, real ones, so never committed.
+# Extra values ./runway privacy looks for: one per line, real ones, so never committed.
 .private-terms

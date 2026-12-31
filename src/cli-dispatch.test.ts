@@ -6,7 +6,7 @@ import { promisify } from "node:util"
 const run = promisify(execFile)
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url))
 
-// The ./actual dispatcher, run as a real process. Nothing here reaches the network: every case
+// The ./runway dispatcher, run as a real process. Nothing here reaches the network: every case
 // either prints help or is rejected before a request is made, which is exactly why they can be
 // tested at all -- and they are the cases most likely to break unnoticed, since the routing lives
 // in bash where neither tsc nor eslint reaches it.
@@ -15,7 +15,7 @@ const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url))
 // a live budget just because a case failed to bail out when it should have.
 async function actual(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   try {
-    const { stdout, stderr } = await run("./actual", args, {
+    const { stdout, stderr } = await run("./runway", args, {
       cwd: REPO_ROOT,
       env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", NO_COLOR: "1" },
     })
@@ -26,7 +26,7 @@ async function actual(args: string[]): Promise<{ code: number; stdout: string; s
   }
 }
 
-describe("./actual dispatcher", () => {
+describe("./runway dispatcher", () => {
   it("lists its commands for --help and exits 0", async () => {
     // Asking for help is not getting it wrong. This exited 1 once.
     const result = await actual(["--help"])
@@ -82,7 +82,7 @@ describe("./actual dispatcher", () => {
       for (const subcommand of subcommands) {
         const result = await actual([group, subcommand, "--help"])
         expect(result.code).toBe(0)
-        expect(result.stdout).toContain(`./actual ${group} ${subcommand}`)
+        expect(result.stdout).toContain(`./runway ${group} ${subcommand}`)
       }
     }, 30000)
   })
@@ -102,7 +102,7 @@ describe("./actual dispatcher", () => {
     expect(unknown.code).toBe(1)
     expect(unknown.stderr).toContain("Unknown service subcommand: nonsense")
 
-    // `./actual app` was replaced by `./actual service`; it should say so plainly rather than
+    // `./runway app` was replaced by `./runway service`; it should say so plainly rather than
     // silently doing nothing.
     const app = await actual(["app"])
     expect(app.code).toBe(1)

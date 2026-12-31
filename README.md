@@ -1,13 +1,14 @@
-# Actual Budget Tools
+# Runway
 
-A self-hosted companion app **Runway**, and a handful of command-line
-tools to supplement an [Actual Budget](https://actualbudget.org) instance.
+A self-hosted retirement and budgeting companion app for
+[Actual Budget](https://actualbudget.org), plus a handful of command-line
+tools. The app also works on its own, without Actual.
 
 CLI features:
 - Bulk budget edits
 - Spending-anomaly detection
 
-Runway features:
+App features:
 - Two modes: "Linked" or "Detached"
 - "Linked" mode:
   - Connects to your running instance of Actual Budget and the [Actual Budget REST API](https://github.com/jhonderson/actual-http-api) companion service
@@ -49,29 +50,29 @@ table:
 Once you have those, start the container:
 
 ```sh
-./actual service start
+./runway service start
 ```
 
 1. Open **http://localhost:4276** in your browser.
 2. If you have an Actual Budget server, log in with your Actual Budget REST API server's own **URL**, your budget's **Sync ID**, and the **API key** you set for that server. If you don't have an Actual Budget server, choose **Import files** and upload a plain CSV/TSV of your account balances (importing transactions is optional)
 
 Just want to try the calculator with made-up numbers and no data at all?
-`./actual service start --mode detached` starts a completely separate,
+`./runway service start --mode detached` starts a completely separate,
 always-on deployment in its own container and on its own port (`4277` by
 default). It has no connection to any external service, and the server
 enforces that: nothing is sent anywhere and nothing is stored on the
 server. Your plan and account list live only in the browser's own local
 storage.
 
-Check on it any time with `./actual service status`, stop it with
-`./actual service stop`.
+Check on it any time with `./runway service status`, stop it with
+`./runway service stop`.
 
 ### Building it from source
 
 ```sh
-git clone https://github.com/tartale/actual-tools.git
-cd actual-tools
-./actual build image
+git clone https://github.com/tartale/runway.git
+cd runway
+./runway build image
 ```
 
 ### Running it from the Claude sandbox

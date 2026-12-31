@@ -4,7 +4,7 @@
 // Copyright James Long and Actual Budget contributors, MIT licensed -- see LICENSE-ACTUAL.txt in
 // this directory, or https://github.com/actualbudget/actual/blob/master/LICENSE.txt. Verbatim
 // (including its original style) other than this header -- see monte-carlo-engine.ts's own header
-// and `./actual vendor check` for why.
+// and `./runway vendor check` for why.
 //
 // Historical annual nominal returns for US asset classes, used by the
 // historical return models. stocks = S&P 500 total return (incl. dividends),
