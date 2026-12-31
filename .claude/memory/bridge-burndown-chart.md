@@ -1,6 +1,6 @@
 ---
 name: bridge-burndown-chart
-description: "Design/status of the bridge burndown chart on ./actual app's Retirement page -- why it isn't (and can't be) an Actual dashboard widget, the domain-windowing fix for a real scale-distortion bug, the dataviz-skill decisions behind it, the Configure/Analyze tab merge into one foldable-card page, and the Drift->Stale rename"
+description: "Design/status of the bridge burndown chart on ./runway app's Retirement page -- why it isn't (and can't be) an Actual dashboard widget, the domain-windowing fix for a real scale-distortion bug, the dataviz-skill decisions behind it, the Configure/Analyze tab merge into one foldable-card page, and the Drift->Stale rename"
 metadata: 
   node_type: memory
   type: project
@@ -8,7 +8,7 @@ metadata:
   originSessionId: e2895bd5-4b33-4a55-8b6d-f01dc8ec722d
 ---
 
-`./actual app`'s Retirement -> Analyze tab now draws the Bridge finding as a
+`./runway app`'s Retirement -> Analyze tab now draws the Bridge finding as a
 chart, not just prose: one line per selected retirement age, the accessible
 balance declining from retirement toward zero (or the end of the plan), with
 the still-locked balance as a dashed companion in the same color. See
@@ -256,13 +256,13 @@ persists per-section) preceded implementing it.
   `reorderAccounts`), plus a `checkRequestId` guard in `runCheck()` so an in-flight response from
   a superseded call can never land after a newer one.
 - **CR round 2** (six more items, next message: "good breaking point; let's ship it" came right
-  after these landed): `./actual service start` silently absorbed an unknown option into a
+  after these landed): `./runway service start` silently absorbed an unknown option into a
   `passthrough` array that only `--dev` mode ever consumed -- outside `--dev` it was collected
   and then never used at all, so a typo'd flag looked accepted and did nothing; fixed by erroring
   with usage when `passthrough` is non-empty and `--dev` wasn't passed (a documented option like
   `--no-open` still reaches `--dev`'s own `node ./src/app.ts` call, which validates it itself).
-  Default image tag changed from `actual-tools:latest` to `actual-tools:local`, everywhere it's
-  named (`./actual`'s `buildImage`/`buildUsage`/`serviceStart`, `compose.yaml`). Current
+  Default image tag changed from `runway:latest` to `runway:local`, everywhere it's
+  named (`./runway`'s `buildImage`/`buildUsage`/`serviceStart`, `compose.yaml`). Current
   numbers/Stale were pulled out of their own card entirely and merged into the summary tile row:
   Portfolio's own tile absorbed the account count inline ("$999,999 (8 accounts)", computed
   client-side from `STATE.accounts` the same way the tile total always was, not from the network

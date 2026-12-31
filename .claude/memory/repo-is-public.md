@@ -12,7 +12,7 @@ run, with nothing about their own hosting or network.
 **Why:** the GitHub repo is public, and memories in `.claude/memory/` are committed to it.
 
 A hook blocks commits, pushes and `gh` posts containing known private values
-(`./actual privacy`, see docs/reference.md). It can't catch a value it doesn't know, or one in an image
+(`./runway privacy`, see docs/reference.md). It can't catch a value it doesn't know, or one in an image
 or a `--body-file`, so the rule below still matters. If it blocks something, change the text; never
 route around it.
 

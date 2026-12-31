@@ -65,15 +65,15 @@ warranted for a project that deliberately has no build step (Node strips types d
 by fixing the vendored file itself instead: ~115 non-null assertions (`arr[i]!`) at every access
 site, each one loop-bounded or length-guaranteed by construction (never a genuine possibly-missing
 value), no restructuring, no renamed variables. Delegated this mechanical pass to a forked agent
-(136 near-identical fixes, verified by re-running `tsc --noEmit` to zero, `./actual lint`,
-`./actual build`, and the full suite) rather than grinding through it inline.
+(136 near-identical fixes, verified by re-running `tsc --noEmit` to zero, `./runway lint`,
+`./runway build`, and the full suite) rather than grinding through it inline.
 
-**`./actual vendor check`** (new command group, `src/vendor-check.ts`): compares each vendored
+**`./runway vendor check`** (new command group, `src/vendor-check.ts`): compares each vendored
 file's pinned blob SHA against its current upstream blob SHA via GitHub's public, unauthenticated
 contents API (no `gh` CLI dependency, no token -- this repo has zero runtime dependencies) -- no
 content fetched or diffed, just whether the two hashes still match. Exits 1 on drift, not because
 drift is a failure (it's expected and fine per the user's own framing) but because that's the
-point of a check command; a manual, on-demand subcommand rather than part of `./actual test`, since
+point of a check command; a manual, on-demand subcommand rather than part of `./runway test`, since
 it needs live network access and this repo's test suite is otherwise fully hermetic. Live-verified
 against the real actualbudget/actual repo (both "up to date" and, via a temporary corrupted pinned
 SHA, "DRIFTED", then restored) rather than only unit-tested.

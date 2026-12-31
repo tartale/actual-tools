@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 
 // Reference-only IRS annual contribution limits, shown as context next to the retirement/HSA
-// monthly-contribution question in ./actual configure. There's no IRS API for this data (only
+// monthly-contribution question in ./runway configure. There's no IRS API for this data (only
 // annual news releases and Revenue Procedure PDFs), so it's a small, git-committed, hand-updated
 // file rather than fetched live -- ask a future session to re-verify it (a real web search against
 // irs.gov, not a guess) once a new tax year's limits are announced, usually in the preceding fall.

@@ -1385,6 +1385,7 @@ describe("POST /api/retirement/detached/check", () => {
   it("uses a transactions file's own real spend once given, over both fileModeAnnualExpense and the default", async () => {
     const url = await boot()
     const oneMonthAgo = new Date()
+    oneMonthAgo.setUTCDate(1) // the 31st of a shorter month would roll into the next one
     oneMonthAgo.setUTCMonth(oneMonthAgo.getUTCMonth() - 1)
     const dateStr = oneMonthAgo.toISOString().slice(0, 10)
     const res = await fetch(`${url}api/retirement/detached/check`, {
@@ -1409,6 +1410,7 @@ describe("POST /api/retirement/detached/check", () => {
     const url = await boot()
     const month = (monthsAgo: number) => {
       const d = new Date()
+      d.setUTCDate(1) // the 31st of a shorter month would roll into the next one
       d.setUTCMonth(d.getUTCMonth() - monthsAgo)
       return d.toISOString().slice(0, 10)
     }
@@ -2277,6 +2279,7 @@ describe("/api/retirement/check and /api/retirement/suggestions in file mode (no
       body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [65], planToAge: 90, fileModeAnnualExpense: 40000_00, crossoverSpendHistoryMonths: 1 }),
     })
     const oneMonthAgo = new Date()
+    oneMonthAgo.setUTCDate(1) // the 31st of a shorter month would roll into the next one
     oneMonthAgo.setUTCMonth(oneMonthAgo.getUTCMonth() - 1)
     const dateStr = oneMonthAgo.toISOString().slice(0, 10)
     const transactionsRes = await fetch(`${url}api/data-source/transactions`, {
@@ -2316,6 +2319,7 @@ describe("/api/retirement/check and /api/retirement/suggestions in file mode (no
       body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [65], planToAge: 90, fileModeAnnualExpense: 40000_00, crossoverSpendHistoryMonths: 1 }),
     })
     const oneMonthAgo = new Date()
+    oneMonthAgo.setUTCDate(1) // the 31st of a shorter month would roll into the next one
     oneMonthAgo.setUTCMonth(oneMonthAgo.getUTCMonth() - 1)
     await fetch(`${url}api/data-source/transactions`, {
       method: "POST",
@@ -2362,6 +2366,7 @@ describe("fileModeSpendSource", () => {
       body: JSON.stringify({ birthDate: "1975-01-01", retirementAges: [65], planToAge: 90, fileModeAnnualExpense: 40000_00, crossoverSpendHistoryMonths: 1 }),
     })
     const oneMonthAgo = new Date()
+    oneMonthAgo.setUTCDate(1) // the 31st of a shorter month would roll into the next one
     oneMonthAgo.setUTCMonth(oneMonthAgo.getUTCMonth() - 1)
     await fetch(`${url}api/data-source/transactions`, {
       method: "POST",

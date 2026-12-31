@@ -52,7 +52,7 @@ already used). Added after a live smoke test wrote a real budget value — the
 write was correct per spec and was reverted immediately, but there was no
 safe way to exercise the write path without it.
 
-All tasks now run through the `./actual` dispatcher at the repo root
+All tasks now run through the `./runway` dispatcher at the repo root
 (`build`, `lint`, `test`, `budget set-values`, `budget match-uncleared`);
 `budget match-uncleared` still execs the bash script pending its port.
 
@@ -81,14 +81,14 @@ for the TypeScript CLI, using `node:util`'s built-in `styleText` — confirmed
 it does per-stream TTY/color-depth detection correctly on its own (stdout and
 stderr judged independently), so no manual TTY-check code was needed there.
 `lib/cli-format.sh` is the bash equivalent (`cliUsage`/`cliRule`/`cliSection`),
-sourced by both `actual` and `match-uncleared.sh`, checking `[[ -t 2 ]]` and
-`NO_COLOR` by hand since bash has no equivalent built-in. `./actual budget`
+sourced by both `runway` and `match-uncleared.sh`, checking `[[ -t 2 ]]` and
+`NO_COLOR` by hand since bash has no equivalent built-in. `./runway budget`
 gained its own `--help` (a "Subcommands" list) where before it only errored
 with no subcommand given. Along the way, fixed `-h`/`--help` to exit 0 (was
-exiting 1, i.e. treated as an error) in `actual` and added `-h`/`--help` to
+exiting 1, i.e. treated as an error) in `runway` and added `-h`/`--help` to
 `match-uncleared.sh`, which previously had no help flag at all.
 
-**`./actual budget anomalies` added** (2026-09-05): flags a category/month
+**`./runway budget anomalies` added** (2026-09-05): flags a category/month
 whose spending deviates sharply from that category's own trailing 12-month
 history, and optionally tags the responsible transaction(s). Detection is a
 MAD-based modified z-score (Iglewicz & Hoaglin), chosen over a plain
@@ -164,7 +164,7 @@ meaning the pre-rename spending action — check the date.
 **`match-uncleared.sh` ported to TypeScript** (2026-09-05, `src/match-uncleared.ts`);
 the bash file is `git rm`'d, matching the precedent set when `balance-to-zero.sh`
 was replaced — no backward-compat shim. `lib/cli-format.sh` stays, since
-`actual`'s own top-level/`budget` help still uses it.
+`runway`'s own top-level/`budget` help still uses it.
 
 **Correction (still 2026-09-05, same session)**: initially assumed tagging
 both sides of a matched pair was the intended behavior, since the bash
@@ -210,9 +210,9 @@ fields for this. `addDays`/`validateDateFormat` mirror the existing
 `addMonths`/`validateMonthFormat` pattern for day-level date math.
 
 **`match-uncleared` moved out from under `budget`** (2026-09-05): it's now
-`./actual transactions match-uncleared`, its own top-level command group
-(`transactionsUsage`/`commandTransactions` in `actual`, mirroring
-`budgetUsage`/`commandBudget`), not `./actual budget match-uncleared`. Only
+`./runway transactions match-uncleared`, its own top-level command group
+(`transactionsUsage`/`commandTransactions` in `runway`, mirroring
+`budgetUsage`/`commandBudget`), not `./runway budget match-uncleared`. Only
 `set-values`/`anomalies` are left under `budget` now. `src/match-uncleared.ts`'s
 own `HELP_PAGE.usage` string was updated to match. `transactions` has just
 the one subcommand for now, but the group exists for whatever else operates
@@ -225,7 +225,7 @@ and that logic was not covered at all. Two files now do it: `cli-args.test.ts`
 imports each entry point's `parseArguments` (now exported, with `main()` guarded
 on `import.meta.url === pathToFileURL(process.argv[1]).href` so importing the
 module doesn't run the CLI), doubling `process.exit`/`process.stderr.write` to
-capture exit codes; and `cli-dispatch.test.ts` spawns `./actual` itself for the
+capture exit codes; and `cli-dispatch.test.ts` spawns `./runway` itself for the
 bash routing, which neither tsc nor eslint reaches. Both are network-free, and
 the subprocess one blanks the environment so a machine with real `AB_*` set
 can't reach a live budget through a case that failed to bail out.

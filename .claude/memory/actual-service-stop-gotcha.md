@@ -1,12 +1,12 @@
 ---
 name: actual-service-stop-gotcha
-description: "FIXED 2026-09-22 -- ./actual service stop once took down production while restarting dev, then silently ignored --dev; kept for the rules that came out of it (dev servers are always fair game, production isn't)"
+description: "FIXED 2026-09-22 -- ./runway service stop once took down production while restarting dev, then silently ignored --dev; kept for the rules that came out of it (dev servers are always fair game, production isn't)"
 metadata:
   node_type: memory
   type: project
 ---
 
-Two bugs in `./actual service stop`, both fixed 2026-09-22:
+Two bugs in `./runway service stop`, both fixed 2026-09-22:
 
 - `stop --dev` and `stop -p <dev port>` also stopped production, because the teardown ran before the
   flags were looked at and covered the whole compose project. It is now scoped to the one service

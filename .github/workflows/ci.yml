@@ -23,7 +23,7 @@ jobs:
       - run: npm ci
 
       # shellcheck ships on the standard ubuntu-latest runner already, but this makes sure
-      # rather than letting ./actual lint silently skip shell linting (see its own fallback for
+      # rather than letting ./runway lint silently skip shell linting (see its own fallback for
       # a machine where shellcheck really is missing) if that ever stops being true.
       - name: Ensure shellcheck is present
         run: |
@@ -32,14 +32,14 @@ jobs:
           fi
 
       # Installed before the checks below run, same as this repo's own sandbox image does it --
-      # ./actual test only skips the browser-driven tests, with a warning, when this hasn't
+      # ./runway test only skips the browser-driven tests, with a warning, when this hasn't
       # happened, which would silently drop real coverage rather than fail loudly.
       - name: Install Playwright's browser
         run: npx playwright install --with-deps chromium
 
-      - run: ./actual build
-      - run: ./actual lint
-      - run: ./actual test
+      - run: ./runway build
+      - run: ./runway lint
+      - run: ./runway test
 
   docker-build:
     if: github.event_name == 'pull_request'

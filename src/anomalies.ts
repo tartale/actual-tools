@@ -17,7 +17,7 @@ interface Options {
 }
 
 const HELP_PAGE: HelpPage = {
-  usage: "./actual budget anomalies -c CATEGORY [-c CATEGORY]... [OPTIONS] START_MONTH [END_MONTH]",
+  usage: "./runway budget anomalies -c CATEGORY [-c CATEGORY]... [OPTIONS] START_MONTH [END_MONTH]",
   description:
     "Flags categories whose spending in a month deviates sharply from that category's own trailing " +
     "12-month history, using a robust (median-based) outlier test.",
@@ -152,7 +152,7 @@ process.stdout.on("error", (error: NodeJS.ErrnoException) => {
 })
 
 // Only runs when this file is the program being executed, so a test can import parseArguments
-// above without the CLI running itself on the way in. Invoked through the ./actual dispatcher or
+// above without the CLI running itself on the way in. Invoked through the ./runway dispatcher or
 // its package.json bin entry, this is exactly the file node was pointed at.
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error: unknown) => {

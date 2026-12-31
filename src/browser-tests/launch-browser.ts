@@ -2,7 +2,7 @@ import { chromium } from "playwright"
 import type { Browser } from "playwright"
 
 // Function to launch the browser these tests drive, or return null where none is installed, so the
-// caller can skip. PLAYWRIGHT_BROWSERS_PATH being set (./actual test does, on the sandbox image) or
+// caller can skip. PLAYWRIGHT_BROWSERS_PATH being set (./runway test does, on the sandbox image) or
 // CI means one is supposed to be there, so a failure throws instead of quietly dropping coverage.
 export async function launchBrowser(): Promise<Browser | null> {
   try {

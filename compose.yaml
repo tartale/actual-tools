@@ -1,23 +1,23 @@
-# Runs the companion app as a container. Brought up by `./actual service start` (or `docker compose
+# Runs the companion app as a container. Brought up by `./runway service start` (or `docker compose
 # up -d` directly).
 
 # An explicit project name so this is the same stack whatever the checkout's directory is called.
-name: actual-tools
+name: runway
 
 services:
   app:
-    # Plain `actual-tools`, not the compose-generated `actual-tools-app-1`. Single-instance service,
+    # Plain `runway`, not the compose-generated `runway-app-1`. Single-instance service,
     # so a fixed name costs nothing and makes docker ps / logs / exec read cleanly.
-    container_name: actual-tools
-    # The LOCAL tag `./actual build image` produces -- deliberately not a registry reference. A bare
+    container_name: runway
+    # The LOCAL tag `./runway build image` produces -- deliberately not a registry reference. A bare
     # local tag makes `docker compose pull` fail outright rather than silently swapping in whatever
     # an upstream tag happens to point at, and there is no published image for this anyway.
-    # Rebuild with `./actual build image` after pulling code.
-    image: actual-tools:local
+    # Rebuild with `./runway build image` after pulling code.
+    image: runway:local
     build:
       context: .
     # The published port is settable so a second instance (or a port already spoken for) doesn't
-    # need this file edited; `./actual service start -p N` sets it. Inside the container it is always
+    # need this file edited; `./runway service start -p N` sets it. Inside the container it is always
     # 4276, which is what the image's own CMD and healthcheck use.
     ports:
       - "${AB_PORT:-4276}:4276"
@@ -67,12 +67,12 @@ services:
   # Issue #38's standalone FIRE calculator, run "detached" -- no Actual/file connection of any
   # kind, ever (enforced server-side, see app-server.ts's own MODE gate). A separate always-on
   # service, not a flag on the one above, so it's reachable at its own fixed port (4277) alongside
-  # the linked deployment rather than needing it stopped first. `./actual service start --mode
-  # detached` targets this one specifically; a bare `./actual service start` still only touches the
+  # the linked deployment rather than needing it stopped first. `./runway service start --mode
+  # detached` targets this one specifically; a bare `./runway service start` still only touches the
   # linked service above, unchanged from before this existed.
   app-detached:
-    container_name: actual-tools-detached
-    image: actual-tools:local
+    container_name: runway-detached
+    image: runway:local
     build:
       context: .
     # Same "inside the container it's always 4276" convention as the linked service -- only the

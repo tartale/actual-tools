@@ -1,4 +1,4 @@
-// Non-CLI guts of `./actual budget set-values`/`anomalies`: the same pure orchestration those two
+// Non-CLI guts of `./runway budget set-values`/`anomalies`: the same pure orchestration those two
 // commands already did, restructured into plain async functions returning structured results
 // instead of a loop full of console.log -- so both the CLI (a thin formatter over these, same split
 // fire-generate.ts already established for the retirement side) and the app server's /api/budget/
@@ -78,7 +78,7 @@ async function computeNewBudget(
 }
 
 // Function to set category budgets for a month, or an inclusive range of months -- the shared
-// implementation behind `./actual budget set-values` and `POST /api/budget/set-values`. Grouped by
+// implementation behind `./runway budget set-values` and `POST /api/budget/set-values`. Grouped by
 // month (not a flat list) so a caller can print/render "all categories done for this month" per
 // month even when a month produced zero lines (e.g. every category filtered out), matching what
 // the CLI has always printed.
@@ -254,7 +254,7 @@ async function checkCategoryMonth(
 }
 
 // Function to flag categories whose spending in a month deviates sharply from that category's own
-// trailing 12-month history -- the shared implementation behind `./actual budget anomalies` and
+// trailing 12-month history -- the shared implementation behind `./runway budget anomalies` and
 // `POST /api/budget/anomalies`. Read-only; see tagAnomalyFindings for the (writing) tag step.
 export async function findAnomalies(config: ActualConfig, options: FindAnomaliesOptions): Promise<AnomalyFinding[]> {
   if (options.categories.length === 0) {
@@ -325,7 +325,7 @@ function findTransactionsToTag(finding: AnomalyFinding, allTransactions: readonl
 }
 
 // Function to tag (or, in dry-run mode, report) the transaction(s) responsible for each finding
-// with a #anomaly-high/#anomaly-low note tag -- the shared, writing half of `./actual budget
+// with a #anomaly-high/#anomaly-low note tag -- the shared, writing half of `./runway budget
 // anomalies -t`/`POST /api/budget/anomalies/tag`. `startMonth` is the requested range's own start
 // (not just the earliest month with a finding), matching the original CLI's own
 // `months.reduce(...)` -- monthRange always returns an ascending list, so its first element is the

@@ -204,10 +204,10 @@ re-wired to a different boot trigger.
 - `4278` -- linked, `--dev` (moved from the old single dev port, 4277)
 - `4279` -- detached, `--dev` (new)
 
-`./actual`'s own `defaultPort`/`containerNameForMode`/`composeServiceForMode` helper functions are
+`./runway`'s own `defaultPort`/`containerNameForMode`/`composeServiceForMode` helper functions are
 the one place this 4-way mapping is computed, so `serviceStart`/`serviceStatus`/`serviceStop` can't
 drift from each other. `compose.yaml` has two services now (`app` / `app-detached`, container names
-`actual-tools` / `actual-tools-detached`), each with its own fixed `AB_MODE` env var baked in (not
+`runway` / `runway-detached`), each with its own fixed `AB_MODE` env var baked in (not
 user-overridable per environment the way `AB_PORT`/`AB_DATA_DIR` are -- which mode a service runs is
 the whole reason it's a separate compose service). `service stop` had to move from `docker compose
 down` (whole-project teardown) to `docker compose rm -sf <service>` (scoped to one service) once a

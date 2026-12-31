@@ -1,6 +1,6 @@
 # Reference
 
-Detailed docs for `actual-tools` — the full `./actual` CLI reference, the
+Detailed docs for Runway — the full `./runway` CLI reference, the
 companion app's internals, and configuration file formats. Start with the
 main [README](../README.md) if you're setting this up for the first time;
 come back here once you want the details behind any of it.
@@ -23,36 +23,36 @@ The CLI tools below (`budget set-values`, `budget anomalies`,
 directly -- deploy that first if you don't already have one pointed at
 your budget.
 
-The companion app (`./actual service`, aka Runway) doesn't use these --
+The companion app (`./runway service`) doesn't use these --
 it logs in through its own UI instead, storing what you enter in
-`session.json` alongside `config.json`. See "`./actual service` /
-`./actual build image`" below.
+`session.json` alongside `config.json`. See "`./runway service` /
+`./runway build image`" below.
 
-## `./actual`
+## `./runway`
 
 Every task in this repo runs through one dispatcher, from any directory:
 
 ```
-./actual build                             # install deps if needed, then type-check
-./actual lint                              # eslint over TypeScript, shellcheck over shell
-./actual test                              # unit tests
-./actual budget set-values ARGS            # set category budgets
-./actual budget anomalies ARGS             # flag categories with unusual spending
-./actual transactions match-uncleared ARGS # tag matching uncleared transactions
-./actual service start                     # run the companion app in the background (see below)
-./actual build image                       # build the image that service runs
-./actual vendor check                      # check vendored third-party files against upstream
-./actual privacy check                     # look for private details before publishing
+./runway build                             # install deps if needed, then type-check
+./runway lint                              # eslint over TypeScript, shellcheck over shell
+./runway test                              # unit tests
+./runway budget set-values ARGS            # set category budgets
+./runway budget anomalies ARGS             # flag categories with unusual spending
+./runway transactions match-uncleared ARGS # tag matching uncleared transactions
+./runway service start                     # run the companion app in the background (see below)
+./runway build image                       # build the image that service runs
+./runway vendor check                      # check vendored third-party files against upstream
+./runway privacy check                     # look for private details before publishing
 ```
 
-## `./actual budget set-values`
+## `./runway budget set-values`
 
 Sets category budgets for a month, or an inclusive range of months. Also
-available as a web form with a live preview — see `./actual service`'s
+available as a web form with a live preview — see `./runway service`'s
 **Budget** section below.
 
 ```
-./actual budget set-values [-c CATEGORY]... [-i] [-n] ACTION yyyy-mm [yyyy-mm]
+./runway budget set-values [-c CATEGORY]... [-i] [-n] ACTION yyyy-mm [yyyy-mm]
 ```
 
 Actions:
@@ -86,24 +86,24 @@ that's a mistake worth surfacing rather than quietly ignoring.
 Examples:
 
 ```sh
-./actual budget set-values balance 2026-08                 # zero every balance
-./actual budget set-values -c Groceries spent-3 2026-08    # 3-month average
-./actual budget set-values -c Rent previous 2026-08        # copy July's budgeted amount
-./actual budget set-values -c "Gym Membership" 49.99 2026-08 # set an exact amount
-./actual budget set-values -n -c "Monthly Expenses (Fixed)" spent 2026-08 2026-01
+./runway budget set-values balance 2026-08                 # zero every balance
+./runway budget set-values -c Groceries spent-3 2026-08    # 3-month average
+./runway budget set-values -c Rent previous 2026-08        # copy July's budgeted amount
+./runway budget set-values -c "Gym Membership" 49.99 2026-08 # set an exact amount
+./runway budget set-values -n -c "Monthly Expenses (Fixed)" spent 2026-08 2026-01
 ```
 
 This replaces the earlier `balance-to-zero.sh`, whose behaviour is now the
 `balance` action.
 
-## `./actual budget anomalies`
+## `./runway budget anomalies`
 
 Flags categories whose spending in a month deviates sharply from that
 category's own trailing 12-month history. Also available as a web form —
-see `./actual service`'s **Budget** section below.
+see `./runway service`'s **Budget** section below.
 
 ```
-./actual budget anomalies -c CATEGORY [-c CATEGORY]... [-t] [-n] yyyy-mm [yyyy-mm]
+./runway budget anomalies -c CATEGORY [-c CATEGORY]... [-t] [-n] yyyy-mm [yyyy-mm]
 ```
 
 Detection is a modified z-score built on the Median Absolute Deviation (MAD) —
@@ -135,12 +135,12 @@ Income categories are excluded the same way as in `set-values`.
 Examples:
 
 ```sh
-./actual budget anomalies -c Groceries 2026-08                    # a single month
-./actual budget anomalies -c Groceries -c Dining 2025-09 2026-08  # a year, two categories
-./actual budget anomalies -c Groceries -t -n 2026-08              # preview what -t would tag
+./runway budget anomalies -c Groceries 2026-08                    # a single month
+./runway budget anomalies -c Groceries -c Dining 2025-09 2026-08  # a year, two categories
+./runway budget anomalies -c Groceries -t -n 2026-08              # preview what -t would tag
 ```
 
-## `./actual transactions match-uncleared`
+## `./runway transactions match-uncleared`
 
 An imported bank transaction sometimes appears twice: once as a pending,
 uncleared row, then again as a separate cleared row once it posts, instead of
@@ -149,7 +149,7 @@ similar payee and amount, within 5 days — and tags the uncleared row with
 `#cleared` so it reads as already accounted for.
 
 ```
-./actual transactions match-uncleared [-s YYYY-MM-DD] [-n]
+./runway transactions match-uncleared [-s YYYY-MM-DD] [-n]
 ```
 
 - `-s`, `--since YYYY-MM-DD` — only look at transactions on or after this date
@@ -165,31 +165,31 @@ early-imported, never-updated row), but it means an occasional false match
 between two otherwise-unrelated transactions is possible; review the printed
 pairs, especially with `-n` first, before trusting a large `--since` window.
 
-## `./actual service` / `./actual build image`
+## `./runway service` / `./runway build image`
 
 A local **companion app** for a self-hosted Actual Budget instance — one
 small web page, run alongside Actual, for the things a terminal interview
 or a one-shot CLI command does badly: bulk budget edits and spending
 analysis with a live preview (**Budget**, below — the web equivalent of
-`./actual budget set-values`/`anomalies`, which stay available too for
+`./runway budget set-values`/`anomalies`, which stay available too for
 scripting/automation), and retirement/FIRE configuration and dashboard
 health (**Retirement**, further below — replaces the old
-`./actual configure`/`./actual reports fire` entirely). Working with
-individual transactions stays a CLI job — see `./actual transactions
+`./runway configure`/`./runway reports fire` entirely). Working with
+individual transactions stays a CLI job — see `./runway transactions
 match-uncleared` — since it is one-shot, scriptable work rather than
 something a page helps with.
 
 ```
-./actual service start [--dev] [--mode linked|detached] [-p N]
-./actual service status [--mode linked|detached] [-p N]
-./actual service stop [--mode linked|detached] [-p N]
-./actual service deploy
-./actual build image [-t TAG] [--platform P]
+./runway service start [--dev] [--mode linked|detached] [-p N]
+./runway service status [--mode linked|detached] [-p N]
+./runway service stop [--mode linked|detached] [-p N]
+./runway service deploy
+./runway build image [-t TAG] [--platform P]
 ```
 
 `service start` runs the app in the background, one of two ways depending on
 whether docker is available on this machine: as a container (`docker compose
-up -d`) from the image `./actual build image` produces, or — when docker
+up -d`) from the image `./runway build image` produces, or — when docker
 isn't installed or its daemon isn't reachable — as a plain background `node`
 process, tracked by a pidfile and logfile under `.tmp/run/<mode>/`. Either
 way the published port and `--mode` semantics are identical; `service logs`
@@ -199,7 +199,7 @@ The background process runs from a release: an export of `origin/main` under
 files or switching branches doesn't affect it, and `restart` reuses it;
 `service deploy` is what fetches the latest `origin/main`, replaces the
 release and restarts both modes. `status` shows which commit it is on. With
-docker, `./actual build image` and `service restart` do that job instead.
+docker, `./runway build image` and `service restart` do that job instead.
 `--dev` instead runs the sources directly in the foreground, restarting on
 every edit — that's the working loop, and neither the container nor the
 background process is involved in it. `status` answers by making a real
@@ -252,7 +252,7 @@ Set any of these in your shell or in a `.env` file next to
 this repo has no runtime dependencies and Node runs the TypeScript
 directly, so the image is the base plus `src/`.
 
-The old `./actual app` is gone — `./actual service start --dev` is what it
+The old `./runway app` is gone — `./runway service start --dev` is what it
 was.
 
 - `-f`, `--config PATH` — path to the config file to read from and write
@@ -277,7 +277,7 @@ was.
   guidelines reference file (default: `federal-poverty-guidelines.json`).
   Missing is fine, just skips the MAGI finding's %FPL/ACA-subsidy context.
 - `-p`, `--port N` — run on this port (default: `4276`, or `4277` when
-  run via `./actual service start --dev` — a fixed port rather than an
+  run via `./runway service start --dev` — a fixed port rather than an
   OS-assigned one either way; see "hot-reload" below for why). Pass `0`
   to go back to an OS-assigned ephemeral port instead.
 - `--no-open` — don't try to open the page in a browser automatically, just
@@ -371,7 +371,7 @@ while that's happening. If it does ultimately fail, the error banner gets
 a clearer message plus a **Retry** button, rather than requiring a full
 page reload.
 
-`./actual service start --dev` also hot-reloads end to end, with no manual
+`./runway service start --dev` also hot-reloads end to end, with no manual
 stop/restart needed for a source change: the dispatcher runs it under
 node's own `--watch` flag, which restarts the process automatically the moment
 any file it imports changes (`app-server.ts`, any `fire-*.ts` module —
@@ -400,7 +400,7 @@ help text and "exiting").
 
 ### Budget
 
-The web equivalent of `./actual budget set-values`/`anomalies` — same
+The web equivalent of `./runway budget set-values`/`anomalies` — same
 underlying logic (`src/budget-tools.ts`, shared with both CLIs so there's
 one implementation, not two drifting apart), with a live preview instead
 of `-c NAME` flags and a positional action argument. Income is never a
@@ -970,7 +970,7 @@ would use, so this app's simulation can never disagree with what Actual
 itself would produce from the same inputs.
 
 ```
-./actual vendor check
+./runway vendor check
 ```
 
 Compares each vendored file's pinned commit against the file's current
@@ -979,15 +979,15 @@ whether it's drifted. Drift itself isn't a problem — this app doesn't
 intend to track upstream forever — the command just makes it visible
 rather than silent, so a future session can decide whether to re-vendor.
 Needs network access, so it's a manual, on-demand command rather than
-part of `./actual test`.
+part of `./runway test`.
 
 ### Keeping private details out of this repo
 
 This repo is public, and the machine you run it on holds a real budget.
 
 ```
-./actual privacy check          # uncommitted changes, plus commits not on origin yet
-./actual privacy text < notes   # any other text, such as a pull request description
+./runway privacy check          # uncommitted changes, plus commits not on origin yet
+./runway privacy text < notes   # any other text, such as a pull request description
 ```
 
 Both look for the credentials, server address, birth dates, exact amounts and
@@ -999,13 +999,13 @@ by file and kind, never by value.
 
 Claude Code runs both before every commit, push, pull request and comment
 (`.claude/hooks/privacy-gate.sh`), and a match blocks the command. If you commit
-by hand, run `./actual privacy check` before you push.
+by hand, run `./runway privacy check` before you push.
 
 ## Layout
 
 ```
-actual                   task dispatcher, the entry point for everything
-lib/cli-format.sh        shared bash help-text formatting, used by actual
+runway                   task dispatcher, the entry point for everything
+lib/cli-format.sh        shared bash help-text formatting, used by runway
 src/                     TypeScript sources and their tests
   actual-helpers.ts      typed Actual REST client + pure helpers
   actual-session.ts      loads/writes/clears session.json -- the Actual credentials entered through the app's own login form
@@ -1029,18 +1029,18 @@ src/                     TypeScript sources and their tests
   set-budget.ts          executable CLI
   anomalies.ts           executable CLI
   match-uncleared.ts     executable CLI
-  vendor-check.ts        executable CLI: ./actual vendor check
-  privacy-check.ts       executable CLI: ./actual privacy, the check for private details
+  vendor-check.ts        executable CLI: ./runway vendor check
+  privacy-check.ts       executable CLI: ./runway privacy, the check for private details
   *.test.ts              vitest unit tests
 eslint.config.js         flat config, type-aware rules via typescript-eslint (app-ui/*.js excluded -- plain browser JS, not part of the Node project)
 ```
 
-Every `--help` in this repo (`./actual`, `./actual budget`, and each subcommand)
+Every `--help` in this repo (`./runway`, `./runway budget`, and each subcommand)
 renders in the same style: a bold `Usage:` line and labelled sections, colour
 applied only when the output is a real terminal (never when piped or
 redirected). `src/cli-format.ts` does this for the TypeScript CLI via
 `node:util`'s built-in `styleText`; `lib/cli-format.sh` does the bash
-equivalent for `actual`'s own help. Neither needs a dependency.
+equivalent for `runway`'s own help. Neither needs a dependency.
 
 ## Development
 
@@ -1049,9 +1049,9 @@ runtime, so there is no build step and no runtime dependencies. The dev
 dependencies are only needed for checks:
 
 ```sh
-./actual build
-./actual lint
-./actual test
+./runway build
+./runway lint
+./runway test
 ```
 
 TypeScript is held at 5.x because `typescript-eslint` does not yet support the
@@ -1071,14 +1071,14 @@ browser at the page.
 No stub Actual server is involved: `startAppServer` runs inside the test
 process, so its own outbound calls are stubbed exactly as the route tests
 stub them, and only the browser is out-of-process. These run as part of
-`./actual test` like everything else -- and skip themselves, with a
+`./runway test` like everything else -- and skip themselves, with a
 warning, on a machine where the browsers aren't installed, the same
-courtesy `./actual lint` extends to a missing shellcheck.
+courtesy `./runway lint` extends to a missing shellcheck.
 
 The CLIs are covered on two levels of their own: `cli-args.test.ts` imports
 each entry point's `parseArguments` directly (they export it, and guard
 their own `main()` on being the program node was actually pointed at, so
-importing one doesn't run it), and `cli-dispatch.test.ts` runs `./actual`
+importing one doesn't run it), and `cli-dispatch.test.ts` runs `./runway`
 as a real process for the routing and exit codes that live in bash where
 neither `tsc` nor eslint reaches. Nothing in either touches the network:
 every case prints help or is rejected before a request is made, and the
@@ -1093,7 +1093,7 @@ still compile.
 
 The browsers are baked into the sandbox image
 (`.claude/sandbox/plugin.sh`) rather than downloaded per session, and
-`./actual test` points Playwright at them by exporting
+`./runway test` points Playwright at them by exporting
 `PLAYWRIGHT_BROWSERS_PATH` when it finds them.
 
 That export matters because the image sets the variable from

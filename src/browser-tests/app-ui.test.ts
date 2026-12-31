@@ -26,8 +26,8 @@ const realFetch = globalThis.fetch
 const UI_DIR = fileURLToPath(new URL("../app-ui", import.meta.url))
 
 // Launched once for the whole file. A machine without the browsers installed skips these rather
-// than failing the suite -- the same courtesy `./actual lint` extends to a missing shellcheck.
-// `./actual test` points Playwright at the sandbox image's own browsers; see ensurePlaywrightBrowsers.
+// than failing the suite -- the same courtesy `./runway lint` extends to a missing shellcheck.
+// `./runway test` points Playwright at the sandbox image's own browsers; see ensurePlaywrightBrowsers.
 const browser = await launchBrowser()
 
 afterAll(async () => {
