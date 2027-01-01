@@ -73,6 +73,9 @@ let federalPovertyGuidelinesPath: string
 let server: RunningServer | null = null
 
 beforeEach(() => {
+  // A fixed date, so ages worked out from the birth dates below never change. Only Date is faked: the
+  // real server and its requests need real timers.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-15T12:00:00Z") })
   dir = mkdtempSync(join(tmpdir(), "app-server-test-"))
   configPath = join(dir, "config.json")
   sessionPath = join(dir, "session.json")
@@ -87,6 +90,7 @@ afterEach(async () => {
   if (server) await server.close()
   server = null
   vi.unstubAllGlobals()
+  vi.useRealTimers()
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -1701,8 +1705,9 @@ describe("AB_MODE / detached-mode server gate", () => {
 })
 
 describe("GET /api/retirement/suggestions", () => {
-  // Someone who is 55 today, so that a balance is the same at retirement as it is in the fixture.
-  const turning55 = `${new Date().getUTCFullYear() - 55}-01-01`
+  // Someone who is 55 on this file's fixed date, so that a balance is the same at retirement as it is
+  // in the fixture.
+  const turning55 = "1971-01-01"
   // Shared across every test below -- a real, nonzero spend need is what makes a locked-until-59
   // account's balance actually matter (a $0 spend need would never deplete anything, locked or
   // not, and every what-if would look identical to baseline).

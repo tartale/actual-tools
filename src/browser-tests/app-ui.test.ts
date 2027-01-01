@@ -364,6 +364,12 @@ describe.skipIf(!browser)("Budget picker in a browser", () => {
     expect(await state()).toMatchObject({ checked: false, indeterminate: false, selected: 0 })
   }, 60000)
 
+  it("lists Retirement before Budget in the top bar", async () => {
+    const { page: ui, errors } = await openBudgetPage()
+    expect(await ui.locator(".sections .section-item").allTextContents()).toEqual(["Retirement", "Budget"])
+    expect(errors).toEqual([])
+  }, 60000)
+
   it("switches between sections without disturbing Retirement's own fold state", async () => {
     // Regression, updated for the Configure/Analyze tab merge: Retirement's own state used to be
     // which tab was active; it's now which cards are folded. The same risk applies either way --
