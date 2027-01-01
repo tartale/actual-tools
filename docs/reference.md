@@ -512,8 +512,8 @@ income is over the ACA subsidy limit (400% FPL) before Medicare age. Editing a f
 `/api/retirement/check` call every card reads from, a beat after you
 stop typing, so the right column stays live as you work. Each card is
 independently foldable and remembers its own fold state per browser
-across a reload, via a cookie, the same way which of Budget/Retirement
-was open already was. **Expand all**/**Collapse all** (the left
+across a reload, via a cookie, as is which of Retirement/Budget was
+last open (Retirement the first time). **Expand all**/**Collapse all** (the left
 column's own cards, and the expense categories and accounts inside them — Analysis has its own single fold toggle,
 deliberately not swept up in a left-column bulk action) sits atop the
 left column — editing a field already triggers a re-check on its own, and

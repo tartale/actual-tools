@@ -164,7 +164,6 @@ body.privacy input[data-field="hsaCoverage"] { filter: blur(4px); accent-color: 
    any settled scroll position. */
 .topbar { position: sticky; top: 0; z-index: 25; background: var(--sidebar-bg); padding: 10px 24px; display: flex; align-items: center; gap: 28px; will-change: transform; }
 .wordmark { font-weight: 700; font-size: 18px; letter-spacing: 0.3px; color: var(--ink-strong); display: flex; align-items: baseline; gap: 8px; }
-.wordmark .tag { font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-selected); border: 1px solid var(--sidebar-hover); padding: 1px 5px; border-radius: var(--radius-sm); }
 /* Inline next to the wordmark now (not a second line below it) -- a "·" leader separates it,
    added via margin/border rather than content so it disappears cleanly if this ever wraps off. */
 .wordmark .subline { font-size: 11px; font-weight: 400; color: var(--ink-faint); padding-left: 10px; border-left: 1px solid var(--sidebar-hover); }

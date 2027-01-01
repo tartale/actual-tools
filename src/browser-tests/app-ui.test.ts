@@ -110,10 +110,10 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-// Opens the real page against a real server, on the Budget section with its table already rendered.
+// Opens the real page against a real server, already connected to Actual, as a first-time visitor.
 // Any uncaught page error fails the test that caused it: both of the bugs these tests exist for
 // announced themselves that way long before anything looked wrong on screen.
-async function openBudgetPage(): Promise<{ page: Page; errors: string[] }> {
+async function openConnectedPage(): Promise<{ page: Page; errors: string[] }> {
   vi.stubGlobal("fetch", mockActualFetch())
   writeFileSync(join(dir, "irs-limits.json"), "{}")
   const sessionPath = join(dir, "session.json")
@@ -133,8 +133,15 @@ async function openBudgetPage(): Promise<{ page: Page; errors: string[] }> {
   const errors: string[] = []
   opened.on("pageerror", (error) => errors.push(error.message))
   await opened.goto(server.url)
-  await opened.waitForSelector("#budgetTable .budget-table-el")
   return { page: opened, errors }
+}
+
+// Opens the page on the Budget section, with its table already rendered.
+async function openBudgetPage(): Promise<{ page: Page; errors: string[] }> {
+  const opened = await openConnectedPage()
+  await opened.page.locator('.section-item[data-section="budget"]').click()
+  await opened.page.waitForSelector("#budgetTable .budget-table-el")
+  return opened
 }
 
 const visibleMonthHeadings = (target: Page) =>
@@ -364,9 +371,16 @@ describe.skipIf(!browser)("Budget picker in a browser", () => {
     expect(await state()).toMatchObject({ checked: false, indeterminate: false, selected: 0 })
   }, 60000)
 
-  it("lists Retirement before Budget in the top bar", async () => {
-    const { page: ui, errors } = await openBudgetPage()
+  it("lists Retirement before Budget, opens on it the first time, and on the last one used after that", async () => {
+    const { page: ui, errors } = await openConnectedPage()
+    const openSection = () => ui.evaluate(() => [...document.querySelectorAll(".page.active, .section-item.active")].map((el) => el.id || el.textContent))
     expect(await ui.locator(".sections .section-item").allTextContents()).toEqual(["Retirement", "Budget"])
+    await ui.waitForSelector("#checkResult .finding, #checkResult .empty-note", { state: "attached", timeout: 20000 })
+    expect(await openSection()).toEqual(["Retirement", "page-retirement"])
+    await ui.locator('.section-item[data-section="budget"]').click()
+    await ui.reload()
+    await ui.waitForSelector("#budgetTable .budget-table-el")
+    expect(await openSection()).toEqual(["Budget", "page-budget"])
     expect(errors).toEqual([])
   }, 60000)
 
@@ -481,7 +495,7 @@ describe.skipIf(!browser)("File-import data source in a browser", () => {
     await ui.locator("#loginSubmitBtn").click()
     await ui.waitForSelector("#loginBackdrop", { state: "hidden" })
 
-    // Lands on Retirement (the default-section fallback redirects there once Budget is disabled),
+    // Lands on Retirement, the default section,
     // showing the account this file's own row named -- not anything from the mocked Actual fetch.
     await ui.waitForSelector("#accountsList")
     expect(await ui.locator("#accountsList").textContent()).toContain("Manual Brokerage")

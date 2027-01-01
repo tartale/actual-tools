@@ -16,10 +16,10 @@
   <div class="help-popover" id="helpPopover" role="tooltip" hidden></div>
   <div class="app">
     <header class="topbar">
-      <div class="wordmark">Runway <span class="tag">Beta</span><span class="subline">Companion for Actual Budget</span></div>
+      <div class="wordmark">Runway<span class="subline">Companion for Actual Budget</span></div>
       <nav class="sections">
-        <div class="section-item" data-section="retirement">Retirement</div>
-        <div class="section-item active" data-section="budget">Budget</div>
+        <div class="section-item active" data-section="retirement">Retirement</div>
+        <div class="section-item" data-section="budget">Budget</div>
       </nav>
       <!-- File-import and detached mode's own status chips (2026-09-22: detached mode's own
            accounts/transactions upload controls were unified onto this exact same UI, per the
@@ -151,7 +151,7 @@
         </div>
       </div>
 
-      <div class="page" id="page-retirement">
+      <div class="page active" id="page-retirement">
       <!-- Zoomed-in chart view -- opened by clicking anywhere on a chart, or its own zoom button
            (see openChartZoom/addChartZoom in app.js). Always shows both Bridge and Monte Carlo
            together, not just whichever one was clicked. #chartZoomBody holds whichever charts'
@@ -597,7 +597,7 @@
       </div>
       </div>
 
-      <div class="page active" id="page-budget">
+      <div class="page" id="page-budget">
       <!-- One picker, one action list. "Find anomalies" is simply another action over the same
            months and categories, rather than a second tab with a second copy of the same grid. --
            the page's own name is now the active topbar nav item, not repeated here as a heading. -->

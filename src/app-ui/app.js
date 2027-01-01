@@ -5096,8 +5096,8 @@ async function refreshDataSourceChip() {
 
 // Restores whichever section was last chosen (per-browser cookie, same restart-survives-a-port-
 // change rationale as every other small preference here -- see getCookie/setCookie's own doc
-// comment), falling back to Budget (activateSection itself redirects that to Retirement when
-// Budget is disabled). Applying it rather than trusting the HTML's default markup is also what
+// comment), falling back to Retirement (activateSection also redirects a remembered Budget there
+// when Budget is disabled). Applying it rather than trusting the HTML's default markup is also what
 // makes Budget's data load on a restored section, not just on a manual click. Same reasoning for
 // the action: applied rather than trusted from the markup, so the heading, the amount box and the
 // button pair can never disagree with whichever option the page happens to open on. All of this
@@ -5113,9 +5113,9 @@ function startApp() {
   try {
     const savedSection = getCookie("activeSection")
     const knownSections = [...document.querySelectorAll(".section-item[data-section]")].map((i) => i.dataset.section)
-    activateSection(knownSections.includes(savedSection) ? savedSection : "budget")
+    activateSection(knownSections.includes(savedSection) ? savedSection : "retirement")
   } catch {
-    activateSection("budget")
+    activateSection("retirement")
   }
 }
 // Whether the login modal is currently open for its ORIGINAL "connect for the first time" purpose,
